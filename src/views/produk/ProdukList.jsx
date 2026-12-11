@@ -1,0 +1,603 @@
+import React, { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import {
+  CAlert,
+  CBadge,
+  CButton,
+  CButtonGroup,
+  CCard,
+  CCardBody,
+  CCardFooter,
+  CCardHeader,
+  CCardImage,
+  CCardText,
+  CCardTitle,
+  CCol,
+  CFormInput,
+  CFormSelect,
+  CInputGroup,
+  CInputGroupText,
+  CModal,
+  CModalBody,
+  CModalFooter,
+  CModalHeader,
+  CModalTitle,
+  CRow,
+  CSpinner,
+  CTable,
+  CTableBody,
+  CTableDataCell,
+  CTableHead,
+  CTableHeaderCell,
+  CTableRow,
+} from '@coreui/react'
+import CIcon from '@coreui/icons-react'
+import {
+  cilCart,
+  cilFindInPage,
+  cilGrid,
+  cilList,
+  cilPencil,
+  cilPlus,
+  cilReload,
+  cilSearch,
+  cilStar,
+  cilTrash,
+} from '@coreui/icons'
+import { useCms } from '../../context/CmsContext'
+import { formatApiErrorMessage } from '../../services/apiClient'
+import { createSvgPlaceholder, formatDate, formatRupiah } from '../../utils/cmsHelpers'
+
+const ProdukList = () => {
+  const navigate = useNavigate()
+  const {
+    products,
+    categories,
+    categoryMap,
+    loading,
+    error: cmsError,
+    refreshAll,
+    deleteProduct,
+    toggleProductStatus,
+    toggleProductFeatured,
+  } = useCms()
+
+  const [search, setSearch] = useState('')
+  const [filterCategory, setFilterCategory] = useState('all')
+  const [filterStatus, setFilterStatus] = useState('all')
+  const [viewMode, setViewMode] = useState('table')
+  const [feedback, setFeedback] = useState(null)
+
+  const [previewProduct, setPreviewProduct] = useState(null)
+  const [deleteTarget, setDeleteTarget] = useState(null)
+  const [deleting, setDeleting] = useState(false)
+
+  const stats = useMemo(() => {
+    const activeCount = products.filter((p) => p.status === 'ACTIVE').length
+    const featuredCount = products.filter((p) => p.featured).length
+    const draftCount = products.filter((p) => p.status !== 'ACTIVE').length
+    return {
+      total: products.length,
+      active: activeCount,
+      featured: featuredCount,
+      draft: draftCount,
+    }
+  }, [products])
+
+  const filteredProducts = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return products.filter((prod) => {
+      const matchesSearch =
+        !q ||
+        prod.name.toLowerCase().includes(q) ||
+        (prod.shortDescription || '').toLowerCase().includes(q) ||
+        (prod.slug || '').toLowerCase().includes(q)
+
+      const matchesCategory =
+        filterCategory === 'all' ||
+        (filterCategory === 'uncategorized'
+          ? !prod.categoryId || !categoryMap[prod.categoryId]
+          : prod.categoryId === filterCategory)
+
+      const matchesStatus = filterStatus === 'all' || prod.status === filterStatus
+
+      return matchesSearch && matchesCategory && matchesStatus
+    })
+  }, [products, search, filterCategory, filterStatus, categoryMap])
+
+  const handleToggleStatus = async (id) => {
+    try {
+      await toggleProductStatus(id)
+    } catch (err) {
+      setFeedback({
+        color: 'danger',
+        text: formatApiErrorMessage(err, 'Gagal mengubah status produk.'),
+      })
+    }
+  }
+
+  const handleToggleFeatured = async (id) => {
+    try {
+      await toggleProductFeatured(id)
+    } catch (err) {
+      setFeedback({
+        color: 'danger',
+        text: formatApiErrorMessage(err, 'Gagal mengubah flag unggulan.'),
+      })
+    }
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return
+    const deletedName = deleteTarget.name
+    setDeleting(true)
+    try {
+      await deleteProduct(deleteTarget.id)
+      setDeleteTarget(null)
+      setFeedback({ color: 'info', text: `Produk "${deletedName}" berhasil dihapus.` })
+    } catch (err) {
+      setFeedback({
+        color: 'danger',
+        text: formatApiErrorMessage(err, 'Gagal menghapus produk.'),
+      })
+      setDeleteTarget(null)
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  const renderCategoryBadge = (prod) => {
+    const cat = categoryMap[prod.categoryId] || prod.category
+    if (!cat) {
+      return (
+        <CBadge color="secondary" shape="rounded-pill">
+          Tanpa Kategori
+        </CBadge>
+      )
+    }
+    return (
+      <CBadge color={cat.color || 'primary'} shape="rounded-pill">
+        {cat.name}
+      </CBadge>
+    )
+  }
+
+  const getProductImage = (prod) => prod.image || createSvgPlaceholder(prod.name)
+
+  return (
+    <>
+      <CRow className="mb-4 align-items-center g-3">
+        <CCol xs={12} md={8}>
+          <h3 className="mb-1">Manajemen Produk</h3>
+          <p className="text-body-secondary mb-0">
+            Kelola katalog produk dan paket eduwisata yang ditampilkan pada landing page.
+          </p>
+        </CCol>
+        <CCol xs={12} md={4} className="text-md-end d-flex justify-content-md-end gap-2">
+          <CButton color="secondary" variant="outline" onClick={refreshAll} disabled={loading}>
+            <CIcon icon={cilReload} className="me-1" />
+            Muat Ulang
+          </CButton>
+          <CButton color="primary" onClick={() => navigate('/produk/tambah')}>
+            <CIcon icon={cilPlus} className="me-2" />
+            Tambah Produk
+          </CButton>
+        </CCol>
+      </CRow>
+
+      {/* Ringkasan Produk */}
+      <CRow className="g-3 mb-4">
+        <CCol sm={6} xl={3}>
+          <CCard className="border-start border-start-4 border-start-primary">
+            <CCardBody className="py-3">
+              <div className="text-body-secondary small text-uppercase fw-semibold">
+                Total Produk
+              </div>
+              <div className="fs-4 fw-bold">{stats.total}</div>
+            </CCardBody>
+          </CCard>
+        </CCol>
+        <CCol sm={6} xl={3}>
+          <CCard className="border-start border-start-4 border-start-success">
+            <CCardBody className="py-3">
+              <div className="text-body-secondary small text-uppercase fw-semibold">
+                Produk Aktif
+              </div>
+              <div className="fs-4 fw-bold text-success">{stats.active}</div>
+            </CCardBody>
+          </CCard>
+        </CCol>
+        <CCol sm={6} xl={3}>
+          <CCard className="border-start border-start-4 border-start-warning">
+            <CCardBody className="py-3">
+              <div className="text-body-secondary small text-uppercase fw-semibold">
+                Unggulan Landing Page
+              </div>
+              <div className="fs-4 fw-bold text-warning">{stats.featured}</div>
+            </CCardBody>
+          </CCard>
+        </CCol>
+        <CCol sm={6} xl={3}>
+          <CCard className="border-start border-start-4 border-start-secondary">
+            <CCardBody className="py-3">
+              <div className="text-body-secondary small text-uppercase fw-semibold">Draft</div>
+              <div className="fs-4 fw-bold">{stats.draft}</div>
+            </CCardBody>
+          </CCard>
+        </CCol>
+      </CRow>
+
+      {cmsError && (
+        <CAlert color="danger" className="mb-4">
+          {cmsError}
+        </CAlert>
+      )}
+
+      {feedback && (
+        <CAlert
+          color={feedback.color}
+          dismissible
+          onClose={() => setFeedback(null)}
+          className="mb-4"
+        >
+          {feedback.text}
+        </CAlert>
+      )}
+
+      <CCard className="mb-4">
+        <CCardHeader className="py-3">
+          <CRow className="g-3 align-items-center">
+            <CCol xs={12} lg={4}>
+              <CInputGroup size="sm">
+                <CInputGroupText>
+                  <CIcon icon={cilSearch} />
+                </CInputGroupText>
+                <CFormInput
+                  type="search"
+                  placeholder="Cari nama atau deskripsi produk..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </CInputGroup>
+            </CCol>
+            <CCol xs={6} sm={4} lg={3}>
+              <CFormSelect
+                size="sm"
+                aria-label="Filter kategori"
+                value={filterCategory}
+                onChange={(e) => setFilterCategory(e.target.value)}
+              >
+                <option value="all">Semua Kategori</option>
+                {categories.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.name}
+                  </option>
+                ))}
+                <option value="uncategorized">Tanpa Kategori</option>
+              </CFormSelect>
+            </CCol>
+            <CCol xs={6} sm={4} lg={3}>
+              <CFormSelect
+                size="sm"
+                aria-label="Filter status"
+                value={filterStatus}
+                onChange={(e) => setFilterStatus(e.target.value)}
+              >
+                <option value="all">Semua Status</option>
+                <option value="ACTIVE">Aktif</option>
+                <option value="DRAFT">Draft</option>
+              </CFormSelect>
+            </CCol>
+            <CCol xs={12} sm={4} lg={2} className="text-sm-end">
+              <CButtonGroup size="sm" role="group" aria-label="Mode tampilan produk">
+                <CButton
+                  color="primary"
+                  variant={viewMode === 'table' ? undefined : 'outline'}
+                  onClick={() => setViewMode('table')}
+                  title="Tampilan Tabel"
+                >
+                  <CIcon icon={cilList} className="me-1" />
+                  Tabel
+                </CButton>
+                <CButton
+                  color="primary"
+                  variant={viewMode === 'grid' ? undefined : 'outline'}
+                  onClick={() => setViewMode('grid')}
+                  title="Tampilan Kartu"
+                >
+                  <CIcon icon={cilGrid} className="me-1" />
+                  Kartu
+                </CButton>
+              </CButtonGroup>
+            </CCol>
+          </CRow>
+        </CCardHeader>
+
+        <CCardBody className={viewMode === 'table' ? 'p-0' : 'p-4'}>
+          {loading && filteredProducts.length === 0 ? (
+            <div className="text-center py-5">
+              <CSpinner color="primary" />
+            </div>
+          ) : filteredProducts.length === 0 ? (
+            <div className="text-center py-5 text-body-secondary">
+              <CIcon icon={cilCart} size="3xl" className="mb-3 opacity-50" />
+              <p className="mb-3">
+                {search || filterCategory !== 'all' || filterStatus !== 'all'
+                  ? 'Tidak ada produk yang cocok dengan filter yang dipilih.'
+                  : 'Belum ada produk terdaftar.'}
+              </p>
+              <CButton color="primary" size="sm" onClick={() => navigate('/produk/tambah')}>
+                <CIcon icon={cilPlus} className="me-1" />
+                Tambah Produk Baru
+              </CButton>
+            </div>
+          ) : viewMode === 'table' ? (
+            <CTable hover responsive align="middle" className="mb-0">
+              <CTableHead className="bg-body-tertiary">
+                <CTableRow>
+                  <CTableHeaderCell className="ps-4">Produk</CTableHeaderCell>
+                  <CTableHeaderCell>Kategori</CTableHeaderCell>
+                  <CTableHeaderCell>Harga</CTableHeaderCell>
+                  <CTableHeaderCell className="text-center">Stok</CTableHeaderCell>
+                  <CTableHeaderCell className="text-center">Status</CTableHeaderCell>
+                  <CTableHeaderCell className="text-center">Unggulan</CTableHeaderCell>
+                  <CTableHeaderCell className="text-end pe-4">Aksi</CTableHeaderCell>
+                </CTableRow>
+              </CTableHead>
+              <CTableBody>
+                {filteredProducts.map((prod) => (
+                  <CTableRow key={prod.id}>
+                    <CTableDataCell className="ps-4">
+                      <div className="d-flex align-items-center gap-3">
+                        <img
+                          src={getProductImage(prod)}
+                          alt={prod.name}
+                          className="rounded border object-fit-cover flex-shrink-0"
+                          style={{ width: '64px', height: '44px' }}
+                        />
+                        <div style={{ minWidth: '180px' }}>
+                          <div className="fw-semibold">{prod.name}</div>
+                          <div
+                            className="small text-body-secondary text-truncate"
+                            style={{ maxWidth: '280px' }}
+                          >
+                            {prod.shortDescription || '-'}
+                          </div>
+                        </div>
+                      </div>
+                    </CTableDataCell>
+                    <CTableDataCell>{renderCategoryBadge(prod)}</CTableDataCell>
+                    <CTableDataCell className="text-nowrap">
+                      <span className="fw-semibold">{formatRupiah(prod.price)}</span>
+                      {prod.unit && (
+                        <span className="small text-body-secondary"> / {prod.unit}</span>
+                      )}
+                    </CTableDataCell>
+                    <CTableDataCell className="text-center">{prod.stock}</CTableDataCell>
+                    <CTableDataCell className="text-center">
+                      <CButton
+                        color={prod.status === 'ACTIVE' ? 'success' : 'secondary'}
+                        variant="outline"
+                        size="sm"
+                        shape="rounded-pill"
+                        onClick={() => handleToggleStatus(prod.id)}
+                        title="Klik untuk ubah status"
+                      >
+                        {prod.status === 'ACTIVE' ? 'Aktif' : 'Draft'}
+                      </CButton>
+                    </CTableDataCell>
+                    <CTableDataCell className="text-center">
+                      <CButton
+                        color={prod.featured ? 'warning' : 'secondary'}
+                        variant={prod.featured ? undefined : 'ghost'}
+                        size="sm"
+                        onClick={() => handleToggleFeatured(prod.id)}
+                        title={
+                          prod.featured
+                            ? 'Tampil di unggulan landing page'
+                            : 'Jadikan unggulan landing page'
+                        }
+                      >
+                        <CIcon icon={cilStar} />
+                      </CButton>
+                    </CTableDataCell>
+                    <CTableDataCell className="text-end pe-4">
+                      <div className="d-inline-flex gap-1">
+                        <CButton
+                          color="secondary"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setPreviewProduct(prod)}
+                          title="Pratinjau produk"
+                        >
+                          <CIcon icon={cilFindInPage} />
+                        </CButton>
+                        <CButton
+                          color="info"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => navigate(`/produk/edit/${prod.id}`)}
+                          title="Ubah produk"
+                        >
+                          <CIcon icon={cilPencil} />
+                        </CButton>
+                        <CButton
+                          color="danger"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setDeleteTarget(prod)}
+                          title="Hapus produk"
+                        >
+                          <CIcon icon={cilTrash} />
+                        </CButton>
+                      </div>
+                    </CTableDataCell>
+                  </CTableRow>
+                ))}
+              </CTableBody>
+            </CTable>
+          ) : (
+            <CRow xs={{ cols: 1 }} md={{ cols: 2 }} xl={{ cols: 3 }} className="g-4">
+              {filteredProducts.map((prod) => (
+                <CCol key={prod.id}>
+                  <CCard className="h-100 shadow-sm">
+                    <div className="position-relative">
+                      <CCardImage
+                        orientation="top"
+                        src={getProductImage(prod)}
+                        alt={prod.name}
+                        style={{ height: '185px', objectFit: 'cover' }}
+                      />
+                      <div className="position-absolute top-0 end-0 p-2 d-flex gap-1">
+                        {prod.featured && <CBadge color="warning">Unggulan</CBadge>}
+                        <CBadge color={prod.status === 'ACTIVE' ? 'success' : 'secondary'}>
+                          {prod.status === 'ACTIVE' ? 'Aktif' : 'Draft'}
+                        </CBadge>
+                      </div>
+                    </div>
+                    <CCardBody className="d-flex flex-column">
+                      <div className="mb-2 d-flex justify-content-between align-items-center gap-2">
+                        {renderCategoryBadge(prod)}
+                        <span className="small fw-semibold text-success">
+                          {formatRupiah(prod.price)}
+                          {prod.unit ? `/${prod.unit}` : ''}
+                        </span>
+                      </div>
+                      <CCardTitle className="fs-6 fw-bold">{prod.name}</CCardTitle>
+                      <CCardText className="small text-body-secondary flex-grow-1">
+                        {prod.shortDescription || 'Belum ada ringkasan produk.'}
+                      </CCardText>
+                    </CCardBody>
+                    <CCardFooter className="bg-transparent d-flex justify-content-between align-items-center">
+                      <CButton
+                        color="success"
+                        size="sm"
+                        className="text-white"
+                        onClick={() => setPreviewProduct(prod)}
+                      >
+                        <CIcon icon={cilFindInPage} className="me-1" />
+                        Lihat Detail
+                      </CButton>
+                      <div className="d-flex gap-1">
+                        <CButton
+                          color="info"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => navigate(`/produk/edit/${prod.id}`)}
+                          title="Ubah"
+                        >
+                          <CIcon icon={cilPencil} />
+                        </CButton>
+                        <CButton
+                          color="danger"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setDeleteTarget(prod)}
+                          title="Hapus"
+                        >
+                          <CIcon icon={cilTrash} />
+                        </CButton>
+                      </div>
+                    </CCardFooter>
+                  </CCard>
+                </CCol>
+              ))}
+            </CRow>
+          )}
+        </CCardBody>
+      </CCard>
+
+      {/* Modal Pratinjau Produk */}
+      <CModal size="lg" visible={Boolean(previewProduct)} onClose={() => setPreviewProduct(null)}>
+        <CModalHeader>
+          <CModalTitle>Pratinjau Produk</CModalTitle>
+        </CModalHeader>
+        {previewProduct && (
+          <CModalBody>
+            <CRow className="g-4">
+              <CCol md={5}>
+                <img
+                  src={getProductImage(previewProduct)}
+                  alt={previewProduct.name}
+                  className="img-fluid rounded border w-100 object-fit-cover"
+                  style={{ maxHeight: '260px' }}
+                />
+              </CCol>
+              <CCol md={7}>
+                <div className="d-flex flex-wrap gap-2 mb-2">
+                  {renderCategoryBadge(previewProduct)}
+                  <CBadge color={previewProduct.status === 'ACTIVE' ? 'success' : 'secondary'}>
+                    {previewProduct.status === 'ACTIVE' ? 'Aktif' : 'Draft'}
+                  </CBadge>
+                  {previewProduct.featured && <CBadge color="warning">Unggulan</CBadge>}
+                </div>
+                <h4 className="mb-1">{previewProduct.name}</h4>
+                <div className="fs-5 fw-bold text-success mb-3">
+                  {formatRupiah(previewProduct.price)}
+                  {previewProduct.unit && (
+                    <span className="fs-6 fw-normal text-body-secondary">
+                      {' '}
+                      / {previewProduct.unit}
+                    </span>
+                  )}
+                </div>
+                <p className="fw-medium mb-2">{previewProduct.shortDescription}</p>
+                <p className="text-body-secondary small mb-3">
+                  {previewProduct.description || 'Belum ada deskripsi lengkap.'}
+                </p>
+                <div className="small text-body-secondary">
+                  Stok tersedia: <strong>{previewProduct.stock}</strong> &middot; Diperbarui:{' '}
+                  {formatDate(previewProduct.updatedAt)}
+                </div>
+              </CCol>
+            </CRow>
+          </CModalBody>
+        )}
+        <CModalFooter>
+          <CButton color="secondary" variant="ghost" onClick={() => setPreviewProduct(null)}>
+            Tutup
+          </CButton>
+          {previewProduct && (
+            <CButton
+              color="primary"
+              onClick={() => {
+                const targetId = previewProduct.id
+                setPreviewProduct(null)
+                navigate(`/produk/edit/${targetId}`)
+              }}
+            >
+              <CIcon icon={cilPencil} className="me-1" />
+              Ubah Produk
+            </CButton>
+          )}
+        </CModalFooter>
+      </CModal>
+
+      {/* Modal Konfirmasi Hapus */}
+      <CModal visible={Boolean(deleteTarget)} onClose={() => !deleting && setDeleteTarget(null)}>
+        <CModalHeader>
+          <CModalTitle>Hapus Produk</CModalTitle>
+        </CModalHeader>
+        <CModalBody>
+          Apakah Anda yakin ingin menghapus produk <strong>{deleteTarget?.name}</strong>? Tindakan
+          ini akan menghapus produk dari database.
+        </CModalBody>
+        <CModalFooter>
+          <CButton
+            color="secondary"
+            variant="ghost"
+            disabled={deleting}
+            onClick={() => setDeleteTarget(null)}
+          >
+            Batal
+          </CButton>
+          <CButton color="danger" disabled={deleting} onClick={handleConfirmDelete}>
+            {deleting ? 'Menghapus...' : 'Ya, Hapus Produk'}
+          </CButton>
+        </CModalFooter>
+      </CModal>
+    </>
+  )
+}
+
+export default ProdukList
