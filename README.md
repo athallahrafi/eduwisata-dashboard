@@ -1,17 +1,16 @@
-# Eduwisata Admin Dashboard
+# Eduwisata Belik Ayu Admin Dashboard
 
-Panel administrasi berbasis web untuk mengelola platform **Eduwisata**. Repositori ini merupakan salah satu dari tiga bagian utama ekosistem proyek:
+Panel administrasi berbasis web untuk mengelola platform **Eduwisata Belik Ayu**. Repositori ini merupakan salah satu dari tiga bagian utama ekosistem proyek:
 
-1. **Admin Dashboard** *(repositori ini)* — Antarmuka pengelolaan data berbasis React.
-2. **Landing Page** — Antarmuka publik berbasis React.
-3. **Backend API** — RESTful API menggunakan Express.js, Prisma ORM, PostgreSQL, dan dokumentasi Swagger.
+1. **eduwisata-dashboard** *(repositori ini)*  Antarmuka pengelolaan data berbasis React.
+2. **eduwisata-page**  Antarmuka publik berbasis React.
+3. **eduwisata-backend**  RESTful API menggunakan Express.js, Prisma ORM, PostgreSQL, dan dokumentasi Swagger.
 
 ## Fitur Utama
 
 - Autentikasi dan manajemen sesi admin
 - Ringkasan data pada halaman dashboard
 - Pengelolaan konten dan data master (CRUD) terintegrasi ke RESTful API
-- *[Tambahkan fitur spesifik lain yang Anda buat di sini]*
 
 ## Tech Stack
 
@@ -79,13 +78,13 @@ eduwisata-dashboard/
 
 Antarmuka awal proyek ini dikembangkan menggunakan komponen *open-source* dari **CoreUI**:
 
-- **CoreUI Free React Admin Template** oleh creativeLabs Łukasz Holeczek — dirilis di bawah **MIT License**.
-- **CoreUI Icons Free** (`@coreui/icons`) — ikon berlisensi **CC BY 4.0**, font berlisensi **SIL OFL 1.1**, dan kode berlisensi **MIT License**.
+- **CoreUI Free React Admin Template** oleh creativeLabs Łukasz Holeczek  dirilis di bawah **MIT License**.
+- **CoreUI Icons Free** (`@coreui/icons`)  ikon berlisensi **CC BY 4.0**, font berlisensi **SIL OFL 1.1**, dan kode berlisensi **MIT License**.
 
 Rincian lengkap pemberitahuan hak cipta dan teks lisensi pihak ketiga tersedia di [THIRD-PARTY-LICENSES.md](./THIRD-PARTY-LICENSES.md).
 
 ## Lisensi
 
-- **Kode Kustom & Modifikasi:** Copyright (c) 2026 **[Nama Anda / Nama Tim / Perusahaan]**. All rights reserved. *(Sesuaikan kalimat ini dengan ketentuan penggunaan untuk klien atau pembeli bundle proyek Anda.)*
+- **Kode Kustom & Modifikasi:** Copyright (c) 2026 **Tim KKN Universitas Ahmad Dahlan**. All rights reserved.
 - **Basis Template CoreUI:** Tetap mengikuti **MIT License** asli yang disertakan pada file [LICENSE](./LICENSE).
 - **Komponen Pihak Ketiga:** Mengikuti lisensi masing-masing sebagaimana tercantum di [THIRD-PARTY-LICENSES.md](./THIRD-PARTY-LICENSES.md).
