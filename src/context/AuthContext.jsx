@@ -10,18 +10,25 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null)
   const [isLoading, setIsLoading] = useState(() => Boolean(getStoredToken()))
 
-  const logout = useCallback(() => {
+  const clearSession = useCallback(() => {
     setStoredToken('')
     setToken('')
     setUser(null)
   }, [])
 
+  const logout = useCallback(async () => {
+    if (getStoredToken()) {
+      await authApi.logout().catch(() => {})
+    }
+    clearSession()
+  }, [clearSession])
+
   useEffect(() => {
     onUnauthorized(() => {
-      logout()
+      clearSession()
     })
     return () => onUnauthorized(null)
-  }, [logout])
+  }, [clearSession])
 
   useEffect(() => {
     let active = true
@@ -37,7 +44,7 @@ export const AuthProvider = ({ children }) => {
         }
       } catch {
         if (active) {
-          logout()
+          clearSession()
         }
       } finally {
         if (active) {
@@ -50,7 +57,16 @@ export const AuthProvider = ({ children }) => {
     return () => {
       active = false
     }
-  }, [token, logout])
+  }, [token, clearSession])
+
+  // Keep user online status fresh while logged in
+  useEffect(() => {
+    if (!token || !user) return undefined
+    const timer = setInterval(() => {
+      authApi.ping().catch(() => {})
+    }, 60_000)
+    return () => clearInterval(timer)
+  }, [token, user])
 
   const login = useCallback(async (email, password) => {
     const session = await authApi.login({ email, password })
@@ -68,6 +84,23 @@ export const AuthProvider = ({ children }) => {
     return session
   }, [])
 
+  const refreshUser = useCallback(async () => {
+    if (!getStoredToken()) return null
+    const profile = await authApi.me()
+    setUser(profile)
+    return profile
+  }, [])
+
+  const updateProfile = useCallback(async (payload) => {
+    const updated = await authApi.updateProfile(payload)
+    setUser(updated)
+    return updated
+  }, [])
+
+  const changePassword = useCallback(async (payload) => {
+    return authApi.changePassword(payload)
+  }, [])
+
   const value = useMemo(
     () => ({
       token,
@@ -77,8 +110,11 @@ export const AuthProvider = ({ children }) => {
       login,
       register,
       logout,
+      refreshUser,
+      updateProfile,
+      changePassword,
     }),
-    [token, user, isLoading, login, register, logout],
+    [token, user, isLoading, login, register, logout, refreshUser, updateProfile, changePassword],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

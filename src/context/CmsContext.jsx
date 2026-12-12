@@ -1,7 +1,15 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import PropTypes from 'prop-types'
 import { useAuth } from './AuthContext'
-import { articleApi, categoryApi, productApi, uploadApi } from '../services/cmsApi'
+import {
+  articleApi,
+  categoryApi,
+  messageApi,
+  notificationApi,
+  productApi,
+  uploadApi,
+  userApi,
+} from '../services/cmsApi'
 import { formatApiErrorMessage } from '../services/apiClient'
 
 const CmsContext = createContext(null)
@@ -12,27 +20,87 @@ export const CmsProvider = ({ children }) => {
   const [categories, setCategories] = useState([])
   const [products, setProducts] = useState([])
   const [articles, setArticles] = useState([])
+  const [users, setUsers] = useState([])
+  const [onlineUsersCount, setOnlineUsersCount] = useState(0)
+  const [notifications, setNotifications] = useState([])
+  const [unreadNotifications, setUnreadNotifications] = useState(0)
+  const [inboxMessages, setInboxMessages] = useState([])
+  const [unreadMessages, setUnreadMessages] = useState(0)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+
+  const refreshNotifications = useCallback(async () => {
+    if (!isAuthenticated) return
+    try {
+      const notifData = await notificationApi.list({ limit: 30 })
+      setNotifications(notifData?.items || [])
+      setUnreadNotifications(notifData?.unreadCount || 0)
+    } catch {
+      // Keep UI responsive on background refresh error
+    }
+  }, [isAuthenticated])
+
+  const refreshMessages = useCallback(async () => {
+    if (!isAuthenticated) return
+    try {
+      const msgData = await messageApi.list({ box: 'inbox', limit: 30 })
+      setInboxMessages(msgData?.items || [])
+      setUnreadMessages(msgData?.unreadCount || 0)
+    } catch {
+      // Keep UI responsive on background refresh error
+    }
+  }, [isAuthenticated])
+
+  const refreshUsers = useCallback(async () => {
+    if (!isAuthenticated) return
+    try {
+      const userData = await userApi.list()
+      setUsers(userData?.items || [])
+      setOnlineUsersCount(userData?.onlineCount || 0)
+    } catch {
+      // Keep UI responsive on background refresh error
+    }
+  }, [isAuthenticated])
 
   const refreshAll = useCallback(async () => {
     if (!isAuthenticated) {
       setCategories([])
       setProducts([])
       setArticles([])
+      setUsers([])
+      setOnlineUsersCount(0)
+      setNotifications([])
+      setUnreadNotifications(0)
+      setInboxMessages([])
+      setUnreadMessages(0)
       return
     }
     setLoading(true)
     setError('')
     try {
-      const [catData, prodData, artData] = await Promise.all([
+      const [catData, prodData, artData, userData, notifData, msgData] = await Promise.all([
         categoryApi.list({ limit: 100 }),
         productApi.list({ limit: 100 }),
         articleApi.list({ limit: 100 }),
+        userApi.list().catch(() => null),
+        notificationApi.list({ limit: 30 }).catch(() => null),
+        messageApi.list({ box: 'inbox', limit: 30 }).catch(() => null),
       ])
       setCategories(catData?.items || [])
       setProducts(prodData?.items || [])
       setArticles(artData?.items || [])
+      if (userData) {
+        setUsers(userData.items || [])
+        setOnlineUsersCount(userData.onlineCount || 0)
+      }
+      if (notifData) {
+        setNotifications(notifData.items || [])
+        setUnreadNotifications(notifData.unreadCount || 0)
+      }
+      if (msgData) {
+        setInboxMessages(msgData.items || [])
+        setUnreadMessages(msgData.unreadCount || 0)
+      }
     } catch (err) {
       setError(formatApiErrorMessage(err, 'Gagal memuat data CMS dari server.'))
     } finally {
@@ -52,12 +120,27 @@ export const CmsProvider = ({ children }) => {
       categoryApi.list({ limit: 100 }),
       productApi.list({ limit: 100 }),
       articleApi.list({ limit: 100 }),
+      userApi.list().catch(() => null),
+      notificationApi.list({ limit: 30 }).catch(() => null),
+      messageApi.list({ box: 'inbox', limit: 30 }).catch(() => null),
     ])
-      .then(([catData, prodData, artData]) => {
+      .then(([catData, prodData, artData, userData, notifData, msgData]) => {
         if (!active) return
         setCategories(catData?.items || [])
         setProducts(prodData?.items || [])
         setArticles(artData?.items || [])
+        if (userData) {
+          setUsers(userData.items || [])
+          setOnlineUsersCount(userData.onlineCount || 0)
+        }
+        if (notifData) {
+          setNotifications(notifData.items || [])
+          setUnreadNotifications(notifData.unreadCount || 0)
+        }
+        if (msgData) {
+          setInboxMessages(msgData.items || [])
+          setUnreadMessages(msgData.unreadCount || 0)
+        }
         setError('')
       })
       .catch((err) => {
@@ -65,49 +148,76 @@ export const CmsProvider = ({ children }) => {
         setError(formatApiErrorMessage(err, 'Gagal memuat data CMS dari server.'))
       })
 
+    const pollTimer = setInterval(() => {
+      refreshNotifications()
+      refreshMessages()
+      refreshUsers()
+    }, 30_000)
+
     return () => {
       active = false
+      clearInterval(pollTimer)
     }
-  }, [isAuthenticated])
+  }, [isAuthenticated, refreshNotifications, refreshMessages, refreshUsers])
+
+  // --- Notifications ---
+  const markNotificationRead = useCallback(async (id) => {
+    await notificationApi.markRead(id)
+    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)))
+    setUnreadNotifications((prev) => Math.max(0, prev - 1))
+  }, [])
+
+  const markAllNotificationsRead = useCallback(async () => {
+    await notificationApi.markAllRead()
+    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })))
+    setUnreadNotifications(0)
+  }, [])
 
   // --- Categories CRUD ---
-  const addCategory = useCallback(async (payload) => {
-    const created = await categoryApi.create({
-      name: payload.name.trim(),
-      slug: payload.slug?.trim() || undefined,
-      color: payload.color || 'success',
-      description: payload.description?.trim() || null,
-    })
-    setCategories((prev) => [created, ...prev])
-    return created
-  }, [])
+  const addCategory = useCallback(
+    async (payload) => {
+      const created = await categoryApi.create({
+        name: payload.name.trim(),
+        slug: payload.slug?.trim() || undefined,
+        color: payload.color || 'success',
+        description: payload.description?.trim() || null,
+      })
+      setCategories((prev) => [created, ...prev])
+      refreshNotifications()
+      return created
+    },
+    [refreshNotifications],
+  )
 
-  const updateCategory = useCallback(async (id, payload) => {
-    const updated = await categoryApi.update(id, {
-      name: payload.name.trim(),
-      slug: payload.slug?.trim() || undefined,
-      color: payload.color,
-      description: payload.description?.trim() || null,
-    })
-    setCategories((prev) => prev.map((cat) => (cat.id === id ? updated : cat)))
-    // Sync embedded category info on products
-    setProducts((prev) =>
-      prev.map((prod) =>
-        prod.categoryId === id
-          ? {
-              ...prod,
-              category: {
-                id: updated.id,
-                name: updated.name,
-                slug: updated.slug,
-                color: updated.color,
-              },
-            }
-          : prod,
-      ),
-    )
-    return updated
-  }, [])
+  const updateCategory = useCallback(
+    async (id, payload) => {
+      const updated = await categoryApi.update(id, {
+        name: payload.name.trim(),
+        slug: payload.slug?.trim() || undefined,
+        color: payload.color,
+        description: payload.description?.trim() || null,
+      })
+      setCategories((prev) => prev.map((cat) => (cat.id === id ? updated : cat)))
+      setProducts((prev) =>
+        prev.map((prod) =>
+          prod.categoryId === id
+            ? {
+                ...prod,
+                category: {
+                  id: updated.id,
+                  name: updated.name,
+                  slug: updated.slug,
+                  color: updated.color,
+                },
+              }
+            : prod,
+        ),
+      )
+      refreshNotifications()
+      return updated
+    },
+    [refreshNotifications],
+  )
 
   const deleteCategory = useCallback(
     async (id, replacementCategoryId = '') => {
@@ -118,54 +228,66 @@ export const CmsProvider = ({ children }) => {
   )
 
   // --- Products CRUD ---
-  const addProduct = useCallback(async (payload) => {
-    const created = await productApi.create({
-      name: payload.name.trim(),
-      slug: payload.slug?.trim() || undefined,
-      categoryId: payload.categoryId || null,
-      price: Number(payload.price) || 0,
-      unit: (payload.unit || 'paket').trim(),
-      stock: Number(payload.stock) || 0,
-      status: payload.status || 'ACTIVE',
-      featured: Boolean(payload.featured),
-      image: payload.image?.trim() || null,
-      shortDescription: payload.shortDescription?.trim() || null,
-      description: payload.description?.trim() || null,
-    })
-    setProducts((prev) => [created, ...prev])
-    if (created.categoryId) {
+  const addProduct = useCallback(
+    async (payload) => {
+      const created = await productApi.create({
+        name: payload.name.trim(),
+        slug: payload.slug?.trim() || undefined,
+        categoryId: payload.categoryId || null,
+        price: Number(payload.price) || 0,
+        unit: (payload.unit || 'paket').trim(),
+        stock: Number(payload.stock) || 0,
+        status: payload.status || 'ACTIVE',
+        featured: Boolean(payload.featured),
+        image: payload.image?.trim() || null,
+        shortDescription: payload.shortDescription?.trim() || null,
+        description: payload.description?.trim() || null,
+      })
+      setProducts((prev) => [created, ...prev])
+      if (created.categoryId) {
+        const catData = await categoryApi.list({ limit: 100 })
+        setCategories(catData?.items || [])
+      }
+      refreshNotifications()
+      return created
+    },
+    [refreshNotifications],
+  )
+
+  const updateProduct = useCallback(
+    async (id, payload) => {
+      const updated = await productApi.update(id, {
+        name: payload.name.trim(),
+        slug: payload.slug?.trim() || undefined,
+        categoryId: payload.categoryId || null,
+        price: Number(payload.price) || 0,
+        unit: (payload.unit || 'paket').trim(),
+        stock: Number(payload.stock) || 0,
+        status: payload.status,
+        featured: Boolean(payload.featured),
+        image: payload.image?.trim() || null,
+        shortDescription: payload.shortDescription?.trim() || null,
+        description: payload.description?.trim() || null,
+      })
+      setProducts((prev) => prev.map((prod) => (prod.id === id ? updated : prod)))
       const catData = await categoryApi.list({ limit: 100 })
       setCategories(catData?.items || [])
-    }
-    return created
-  }, [])
+      refreshNotifications()
+      return updated
+    },
+    [refreshNotifications],
+  )
 
-  const updateProduct = useCallback(async (id, payload) => {
-    const updated = await productApi.update(id, {
-      name: payload.name.trim(),
-      slug: payload.slug?.trim() || undefined,
-      categoryId: payload.categoryId || null,
-      price: Number(payload.price) || 0,
-      unit: (payload.unit || 'paket').trim(),
-      stock: Number(payload.stock) || 0,
-      status: payload.status,
-      featured: Boolean(payload.featured),
-      image: payload.image?.trim() || null,
-      shortDescription: payload.shortDescription?.trim() || null,
-      description: payload.description?.trim() || null,
-    })
-    setProducts((prev) => prev.map((prod) => (prod.id === id ? updated : prod)))
-    const catData = await categoryApi.list({ limit: 100 })
-    setCategories(catData?.items || [])
-    return updated
-  }, [])
-
-  const deleteProduct = useCallback(async (id) => {
-    await productApi.remove(id)
-    setProducts((prev) => prev.filter((prod) => prod.id !== id))
-    const catData = await categoryApi.list({ limit: 100 })
-    setCategories(catData?.items || [])
-  }, [])
+  const deleteProduct = useCallback(
+    async (id) => {
+      await productApi.remove(id)
+      setProducts((prev) => prev.filter((prod) => prod.id !== id))
+      const catData = await categoryApi.list({ limit: 100 })
+      setCategories(catData?.items || [])
+      refreshNotifications()
+    },
+    [refreshNotifications],
+  )
 
   const toggleProductStatus = useCallback(
     async (id) => {
@@ -174,9 +296,10 @@ export const CmsProvider = ({ children }) => {
       const nextStatus = current.status === 'ACTIVE' ? 'DRAFT' : 'ACTIVE'
       const updated = await productApi.patchFlags(id, { status: nextStatus })
       setProducts((prev) => prev.map((prod) => (prod.id === id ? updated : prod)))
+      refreshNotifications()
       return updated
     },
-    [products],
+    [products, refreshNotifications],
   )
 
   const toggleProductFeatured = useCallback(
@@ -185,50 +308,63 @@ export const CmsProvider = ({ children }) => {
       if (!current) return null
       const updated = await productApi.patchFlags(id, { featured: !current.featured })
       setProducts((prev) => prev.map((prod) => (prod.id === id ? updated : prod)))
+      refreshNotifications()
       return updated
     },
-    [products],
+    [products, refreshNotifications],
   )
 
   // --- Articles CRUD ---
-  const addArticle = useCallback(async (payload) => {
-    const created = await articleApi.create({
-      title: payload.title.trim(),
-      slug: payload.slug?.trim() || undefined,
-      excerpt: payload.excerpt?.trim() || null,
-      content: payload.content,
-      coverImage: payload.coverImage?.trim() || null,
-      authorName: payload.authorName?.trim() || undefined,
-      topic: payload.topic?.trim() || 'Umum',
-      tags: Array.isArray(payload.tags) ? payload.tags : [],
-      status: payload.status || 'DRAFT',
-      publishedAt: payload.publishedAt || null,
-    })
-    setArticles((prev) => [created, ...prev])
-    return created
-  }, [])
+  const addArticle = useCallback(
+    async (payload) => {
+      const created = await articleApi.create({
+        title: payload.title.trim(),
+        slug: payload.slug?.trim() || undefined,
+        excerpt: payload.excerpt?.trim() || null,
+        content: payload.content,
+        coverImage: payload.coverImage?.trim() || null,
+        authorName: payload.authorName?.trim() || undefined,
+        topic: payload.topic?.trim() || 'Umum',
+        tags: Array.isArray(payload.tags) ? payload.tags : [],
+        status: payload.status || 'DRAFT',
+        publishedAt: payload.publishedAt || null,
+      })
+      setArticles((prev) => [created, ...prev])
+      refreshNotifications()
+      return created
+    },
+    [refreshNotifications],
+  )
 
-  const updateArticle = useCallback(async (id, payload) => {
-    const updated = await articleApi.update(id, {
-      title: payload.title.trim(),
-      slug: payload.slug?.trim() || undefined,
-      excerpt: payload.excerpt?.trim() || null,
-      content: payload.content,
-      coverImage: payload.coverImage?.trim() || null,
-      authorName: payload.authorName?.trim() || undefined,
-      topic: payload.topic?.trim() || 'Umum',
-      tags: Array.isArray(payload.tags) ? payload.tags : [],
-      status: payload.status,
-      publishedAt: payload.publishedAt || null,
-    })
-    setArticles((prev) => prev.map((art) => (art.id === id ? updated : art)))
-    return updated
-  }, [])
+  const updateArticle = useCallback(
+    async (id, payload) => {
+      const updated = await articleApi.update(id, {
+        title: payload.title.trim(),
+        slug: payload.slug?.trim() || undefined,
+        excerpt: payload.excerpt?.trim() || null,
+        content: payload.content,
+        coverImage: payload.coverImage?.trim() || null,
+        authorName: payload.authorName?.trim() || undefined,
+        topic: payload.topic?.trim() || 'Umum',
+        tags: Array.isArray(payload.tags) ? payload.tags : [],
+        status: payload.status,
+        publishedAt: payload.publishedAt || null,
+      })
+      setArticles((prev) => prev.map((art) => (art.id === id ? updated : art)))
+      refreshNotifications()
+      return updated
+    },
+    [refreshNotifications],
+  )
 
-  const deleteArticle = useCallback(async (id) => {
-    await articleApi.remove(id)
-    setArticles((prev) => prev.filter((art) => art.id !== id))
-  }, [])
+  const deleteArticle = useCallback(
+    async (id) => {
+      await articleApi.remove(id)
+      setArticles((prev) => prev.filter((art) => art.id !== id))
+      refreshNotifications()
+    },
+    [refreshNotifications],
+  )
 
   const toggleArticleStatus = useCallback(
     async (id) => {
@@ -237,9 +373,10 @@ export const CmsProvider = ({ children }) => {
       const nextStatus = current.status === 'PUBLISHED' ? 'DRAFT' : 'PUBLISHED'
       const updated = await articleApi.patchStatus(id, nextStatus)
       setArticles((prev) => prev.map((art) => (art.id === id ? updated : art)))
+      refreshNotifications()
       return updated
     },
-    [articles],
+    [articles, refreshNotifications],
   )
 
   const uploadImage = useCallback(async (file) => {
@@ -271,11 +408,22 @@ export const CmsProvider = ({ children }) => {
       categories: activeCategories,
       products: activeProducts,
       articles: activeArticles,
+      users: isAuthenticated ? users : [],
+      onlineUsersCount: isAuthenticated ? onlineUsersCount : 0,
+      notifications: isAuthenticated ? notifications : [],
+      unreadNotifications: isAuthenticated ? unreadNotifications : 0,
+      inboxMessages: isAuthenticated ? inboxMessages : [],
+      unreadMessages: isAuthenticated ? unreadMessages : 0,
       categoryMap,
       loading,
       error,
       clearError: () => setError(''),
       refreshAll,
+      refreshUsers,
+      refreshNotifications,
+      refreshMessages,
+      markNotificationRead,
+      markAllNotificationsRead,
       addCategory,
       updateCategory,
       deleteCategory,
@@ -294,10 +442,22 @@ export const CmsProvider = ({ children }) => {
       activeCategories,
       activeProducts,
       activeArticles,
+      isAuthenticated,
+      users,
+      onlineUsersCount,
+      notifications,
+      unreadNotifications,
+      inboxMessages,
+      unreadMessages,
       categoryMap,
       loading,
       error,
       refreshAll,
+      refreshUsers,
+      refreshNotifications,
+      refreshMessages,
+      markNotificationRead,
+      markAllNotificationsRead,
       addCategory,
       updateCategory,
       deleteCategory,

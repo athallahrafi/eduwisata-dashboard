@@ -36,6 +36,7 @@ import {
   cilCart,
   cilFindInPage,
   cilGrid,
+  cilHistory,
   cilList,
   cilPencil,
   cilPlus,
@@ -45,8 +46,14 @@ import {
   cilTrash,
 } from '@coreui/icons'
 import { useCms } from '../../context/CmsContext'
+import { productApi } from '../../services/cmsApi'
 import { formatApiErrorMessage } from '../../services/apiClient'
-import { createSvgPlaceholder, formatDate, formatRupiah } from '../../utils/cmsHelpers'
+import {
+  createSvgPlaceholder,
+  formatDate,
+  formatDateTime,
+  formatRupiah,
+} from '../../utils/cmsHelpers'
 
 const ProdukList = () => {
   const navigate = useNavigate()
@@ -71,6 +78,22 @@ const ProdukList = () => {
   const [previewProduct, setPreviewProduct] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [deleting, setDeleting] = useState(false)
+  const [deletedModalVisible, setDeletedModalVisible] = useState(false)
+  const [deletedProducts, setDeletedProducts] = useState([])
+  const [loadingDeleted, setLoadingDeleted] = useState(false)
+
+  const openDeletedHistory = async () => {
+    setDeletedModalVisible(true)
+    setLoadingDeleted(true)
+    try {
+      const res = await productApi.list({ onlyDeleted: 'true', limit: 100 })
+      setDeletedProducts(res?.items || [])
+    } catch {
+      setDeletedProducts([])
+    } finally {
+      setLoadingDeleted(false)
+    }
+  }
 
   const stats = useMemo(() => {
     const activeCount = products.filter((p) => p.status === 'ACTIVE').length
@@ -173,7 +196,11 @@ const ProdukList = () => {
             Kelola katalog produk dan paket eduwisata yang ditampilkan pada landing page.
           </p>
         </CCol>
-        <CCol xs={12} md={4} className="text-md-end d-flex justify-content-md-end gap-2">
+        <CCol xs={12} md={4} className="text-md-end d-flex flex-wrap justify-content-md-end gap-2">
+          <CButton color="secondary" variant="outline" onClick={openDeletedHistory}>
+            <CIcon icon={cilHistory} className="me-1" />
+            Riwayat Hapus
+          </CButton>
           <CButton color="secondary" variant="outline" onClick={refreshAll} disabled={loading}>
             <CIcon icon={cilReload} className="me-1" />
             Muat Ulang
@@ -339,6 +366,7 @@ const ProdukList = () => {
                   <CTableHeaderCell>Kategori</CTableHeaderCell>
                   <CTableHeaderCell>Harga</CTableHeaderCell>
                   <CTableHeaderCell className="text-center">Stok</CTableHeaderCell>
+                  <CTableHeaderCell>Pengelola</CTableHeaderCell>
                   <CTableHeaderCell className="text-center">Status</CTableHeaderCell>
                   <CTableHeaderCell className="text-center">Unggulan</CTableHeaderCell>
                   <CTableHeaderCell className="text-end pe-4">Aksi</CTableHeaderCell>
@@ -374,6 +402,10 @@ const ProdukList = () => {
                       )}
                     </CTableDataCell>
                     <CTableDataCell className="text-center">{prod.stock}</CTableDataCell>
+                    <CTableDataCell className="small text-body-secondary">
+                      <div>Dibuat: {prod.createdByName || '-'}</div>
+                      {prod.updatedByName && <div>Disunting: {prod.updatedByName}</div>}
+                    </CTableDataCell>
                     <CTableDataCell className="text-center">
                       <CButton
                         color={prod.status === 'ACTIVE' ? 'success' : 'secondary'}
@@ -545,9 +577,18 @@ const ProdukList = () => {
                 <p className="text-body-secondary small mb-3">
                   {previewProduct.description || 'Belum ada deskripsi lengkap.'}
                 </p>
-                <div className="small text-body-secondary">
+                <div className="small text-body-secondary mb-2">
                   Stok tersedia: <strong>{previewProduct.stock}</strong> &middot; Diperbarui:{' '}
                   {formatDate(previewProduct.updatedAt)}
+                </div>
+                <div className="small text-body-secondary">
+                  Dibuat oleh: <strong>{previewProduct.createdByName || '-'}</strong>
+                  {previewProduct.updatedByName && (
+                    <>
+                      {' '}
+                      &middot; Disunting oleh: <strong>{previewProduct.updatedByName}</strong>
+                    </>
+                  )}
                 </div>
               </CCol>
             </CRow>
@@ -593,6 +634,56 @@ const ProdukList = () => {
           </CButton>
           <CButton color="danger" disabled={deleting} onClick={handleConfirmDelete}>
             {deleting ? 'Menghapus...' : 'Ya, Hapus Produk'}
+          </CButton>
+        </CModalFooter>
+      </CModal>
+
+      {/* Modal Riwayat Produk Dihapus */}
+      <CModal size="lg" visible={deletedModalVisible} onClose={() => setDeletedModalVisible(false)}>
+        <CModalHeader>
+          <CModalTitle>Riwayat Produk Dihapus</CModalTitle>
+        </CModalHeader>
+        <CModalBody className="p-0">
+          {loadingDeleted ? (
+            <div className="text-center py-4">
+              <CSpinner color="primary" size="sm" />
+            </div>
+          ) : deletedProducts.length === 0 ? (
+            <div className="text-center py-4 text-body-secondary">
+              Belum ada produk yang dihapus.
+            </div>
+          ) : (
+            <CTable hover responsive align="middle" className="mb-0">
+              <CTableHead className="bg-body-tertiary">
+                <CTableRow>
+                  <CTableHeaderCell className="ps-3">Produk</CTableHeaderCell>
+                  <CTableHeaderCell>Dibuat Oleh</CTableHeaderCell>
+                  <CTableHeaderCell>Disunting Oleh</CTableHeaderCell>
+                  <CTableHeaderCell>Dihapus Oleh</CTableHeaderCell>
+                  <CTableHeaderCell className="pe-3">Waktu Hapus</CTableHeaderCell>
+                </CTableRow>
+              </CTableHead>
+              <CTableBody>
+                {deletedProducts.map((item) => (
+                  <CTableRow key={item.id}>
+                    <CTableDataCell className="ps-3 fw-medium">{item.name}</CTableDataCell>
+                    <CTableDataCell className="small">{item.createdByName || '-'}</CTableDataCell>
+                    <CTableDataCell className="small">{item.updatedByName || '-'}</CTableDataCell>
+                    <CTableDataCell className="small text-danger fw-semibold">
+                      {item.deletedByName || '-'}
+                    </CTableDataCell>
+                    <CTableDataCell className="pe-3 small text-body-secondary">
+                      {formatDateTime(item.deletedAt)}
+                    </CTableDataCell>
+                  </CTableRow>
+                ))}
+              </CTableBody>
+            </CTable>
+          )}
+        </CModalBody>
+        <CModalFooter>
+          <CButton color="secondary" variant="ghost" onClick={() => setDeletedModalVisible(false)}>
+            Tutup
           </CButton>
         </CModalFooter>
       </CModal>

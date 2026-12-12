@@ -3,7 +3,41 @@ import { apiRequest } from './apiClient'
 export const authApi = {
   login: (payload) => apiRequest('/auth/login', { method: 'POST', body: payload }),
   register: (payload) => apiRequest('/auth/register', { method: 'POST', body: payload }),
+  logout: () => apiRequest('/auth/logout', { method: 'POST' }),
+  ping: () => apiRequest('/auth/ping', { method: 'POST' }),
   me: () => apiRequest('/auth/me'),
+  updateProfile: (payload) => apiRequest('/auth/profile', { method: 'PUT', body: payload }),
+  changePassword: (payload) => apiRequest('/auth/password', { method: 'PUT', body: payload }),
+}
+
+export const userApi = {
+  list: (params = {}) => {
+    const qs = new URLSearchParams(params).toString()
+    return apiRequest(`/users${qs ? `?${qs}` : ''}`)
+  },
+  update: (id, payload) => apiRequest(`/users/${id}`, { method: 'PUT', body: payload }),
+  resetPassword: (id, newPassword) =>
+    apiRequest(`/users/${id}/reset-password`, { method: 'POST', body: { newPassword } }),
+  remove: (id) => apiRequest(`/users/${id}`, { method: 'DELETE' }),
+}
+
+export const notificationApi = {
+  list: (params = {}) => {
+    const qs = new URLSearchParams({ limit: '30', ...params }).toString()
+    return apiRequest(`/notifications?${qs}`)
+  },
+  markRead: (id) => apiRequest(`/notifications/${id}/read`, { method: 'PATCH' }),
+  markAllRead: () => apiRequest('/notifications/read-all', { method: 'PATCH' }),
+}
+
+export const messageApi = {
+  list: (params = {}) => {
+    const qs = new URLSearchParams({ box: 'inbox', limit: '50', ...params }).toString()
+    return apiRequest(`/messages?${qs}`)
+  },
+  conversation: (userId) => apiRequest(`/messages/conversation/${userId}`),
+  send: (payload) => apiRequest('/messages', { method: 'POST', body: payload }),
+  markRead: (id) => apiRequest(`/messages/${id}/read`, { method: 'PATCH' }),
 }
 
 export const systemApi = {

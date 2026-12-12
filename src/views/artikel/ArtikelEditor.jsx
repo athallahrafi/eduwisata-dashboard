@@ -367,6 +367,22 @@ const ArtikelEditorInner = ({
                   />
                 </div>
 
+                {isEdit && existingArticle && (
+                  <div className="small text-body-secondary border-top pt-3 mb-3">
+                    <div>
+                      Dibuat oleh:{' '}
+                      <strong>
+                        {existingArticle.createdByName || existingArticle.authorName || '-'}
+                      </strong>
+                    </div>
+                    {existingArticle.updatedByName && (
+                      <div>
+                        Terakhir disunting: <strong>{existingArticle.updatedByName}</strong>
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 <div className="d-grid gap-2">
                   <CButton
                     color="success"

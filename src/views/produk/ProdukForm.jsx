@@ -396,6 +396,18 @@ const ProdukFormInner = ({
                     }
                   />
                 </div>
+                {isEdit && existingProduct && (
+                  <div className="small text-body-secondary border-top pt-3 mb-3">
+                    <div>
+                      Dibuat oleh: <strong>{existingProduct.createdByName || '-'}</strong>
+                    </div>
+                    {existingProduct.updatedByName && (
+                      <div>
+                        Terakhir disunting: <strong>{existingProduct.updatedByName}</strong>
+                      </div>
+                    )}
+                  </div>
+                )}
                 <div className="d-grid gap-2">
                   <CButton color="primary" type="submit" disabled={submitting || uploading}>
                     {submitting ? (

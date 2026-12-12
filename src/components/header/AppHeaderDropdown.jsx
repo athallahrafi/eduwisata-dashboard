@@ -10,33 +10,51 @@ import {
   CDropdownMenu,
   CDropdownToggle,
 } from '@coreui/react'
-import { cilAccountLogout, cilCart, cilNewspaper, cilTags, cilUser } from '@coreui/icons'
+import { cilAccountLogout, cilPeople, cilUser } from '@coreui/icons'
 import CIcon from '@coreui/icons-react'
 
-// import avatar8 from './../../assets/images/avatars/8.jpg'
-import avatar8 from './../../assets/images/eduwisata.png'
-
+import defaultAvatar from './../../assets/images/eduwisata.png'
 import { useAuth } from '../../context/AuthContext'
 
 const AppHeaderDropdown = () => {
   const navigate = useNavigate()
   const { user, logout } = useAuth()
 
-  const handleLogout = () => {
-    logout()
+  const handleLogout = async () => {
+    await logout()
     navigate('/authentication/login', { replace: true })
   }
+
+  const avatarSrc = user?.avatar || defaultAvatar
 
   return (
     <CDropdown variant="nav-item">
       <CDropdownToggle placement="bottom-end" className="py-0 pe-0" caret={false}>
-        <CAvatar src={avatar8} size="md" />
+        <CAvatar size="md">
+          <img
+            src={avatarSrc}
+            alt={user?.name || 'Avatar'}
+            className="avatar-img"
+            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+            onError={(e) => {
+              e.currentTarget.src = defaultAvatar
+            }}
+          />
+        </CAvatar>
       </CDropdownToggle>
       <CDropdownMenu className="pt-0" placement="bottom-end">
         <CDropdownHeader className="bg-body-secondary fw-semibold mb-2">
           <div>{user?.name || 'Admin CMS'}</div>
           <div className="small fw-normal text-body-secondary">{user?.email || ''}</div>
         </CDropdownHeader>
+        <CDropdownItem as="button" type="button" onClick={() => navigate('/pengguna/profil')}>
+          <CIcon icon={cilUser} className="me-2" />
+          Profil Pengguna
+        </CDropdownItem>
+        <CDropdownItem as="button" type="button" onClick={() => navigate('/pengguna/daftar')}>
+          <CIcon icon={cilPeople} className="me-2" />
+          Daftar Pengguna
+        </CDropdownItem>
         <CDropdownDivider />
         <CDropdownItem as="button" type="button" disabled>
           <CIcon icon={cilUser} className="me-2" />

@@ -23,6 +23,7 @@ import {
   cilCart,
   cilNewspaper,
   cilPen,
+  cilPeople,
   cilPlus,
   cilReload,
   cilTags,
@@ -33,7 +34,17 @@ import { formatDate, formatRupiah } from '../../utils/cmsHelpers'
 
 const Dashboard = () => {
   const navigate = useNavigate()
-  const { products, categories, articles, categoryMap, loading, error, refreshAll } = useCms()
+  const {
+    products,
+    categories,
+    articles,
+    users,
+    onlineUsersCount,
+    categoryMap,
+    loading,
+    error,
+    refreshAll,
+  } = useCms()
 
   const summary = useMemo(() => {
     const activeProducts = products.filter((p) => p.status === 'ACTIVE').length
@@ -101,7 +112,7 @@ const Dashboard = () => {
 
       {/* Kartu Ringkasan CMS */}
       <CRow className="g-4 mb-4">
-        <CCol sm={6} xl={4}>
+        <CCol sm={6} xl={3}>
           <CCard className="h-100 border-top border-top-4 border-top-primary">
             <CCardBody className="d-flex flex-column">
               <div className="d-flex justify-content-between align-items-start mb-3">
@@ -139,7 +150,7 @@ const Dashboard = () => {
           </CCard>
         </CCol>
 
-        <CCol sm={6} xl={4}>
+        <CCol sm={6} xl={3}>
           <CCard className="h-100 border-top border-top-4 border-top-warning">
             <CCardBody className="d-flex flex-column">
               <div className="d-flex justify-content-between align-items-start mb-3">
@@ -176,7 +187,7 @@ const Dashboard = () => {
           </CCard>
         </CCol>
 
-        <CCol sm={12} xl={4}>
+        <CCol sm={6} xl={3}>
           <CCard className="h-100 border-top border-top-4 border-top-success">
             <CCardBody className="d-flex flex-column">
               <div className="d-flex justify-content-between align-items-start mb-3">
@@ -200,7 +211,7 @@ const Dashboard = () => {
                 <strong>{summary.publishedArticles}</strong> dipublikasikan &middot;{' '}
                 <strong>{summary.draftArticles}</strong> draft
               </div>
-              <div className="mt-auto d-flex gap-2">
+              <div className="mt-auto d-flex flex-wrap gap-2">
                 <CButton
                   color="success"
                   variant="outline"
@@ -216,6 +227,39 @@ const Dashboard = () => {
                   onClick={() => navigate('/artikel/tulis')}
                 >
                   Tulis Baru
+                </CButton>
+              </div>
+            </CCardBody>
+          </CCard>
+        </CCol>
+
+        <CCol sm={6} xl={3}>
+          <CCard className="h-100 border-top border-top-4 border-top-info">
+            <CCardBody className="d-flex flex-column">
+              <div className="d-flex justify-content-between align-items-start mb-3">
+                <div>
+                  <div className="text-body-secondary small text-uppercase fw-semibold">
+                    Pengguna Aktif
+                  </div>
+                  <div className="fs-2 fw-bold">
+                    {loading && users.length === 0 ? <CSpinner size="sm" /> : onlineUsersCount}
+                  </div>
+                </div>
+                <div className="bg-info bg-opacity-10 text-info p-3 rounded">
+                  <CIcon icon={cilPeople} size="xl" />
+                </div>
+              </div>
+              <div className="small text-body-secondary mb-3">
+                Sedang login dari total <strong>{users.length}</strong> pengguna terdaftar.
+              </div>
+              <div className="mt-auto">
+                <CButton
+                  color="info"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => navigate('/pengguna/daftar')}
+                >
+                  Daftar Pengguna <CIcon icon={cilArrowRight} className="ms-1" />
                 </CButton>
               </div>
             </CCardBody>

@@ -24,6 +24,8 @@ const ProdukForm = React.lazy(() => import('./views/produk/ProdukForm'))
 const KategoriList = React.lazy(() => import('./views/kategori/KategoriList'))
 const ArtikelList = React.lazy(() => import('./views/artikel/ArtikelList'))
 const ArtikelEditor = React.lazy(() => import('./views/artikel/ArtikelEditor'))
+const ProfilPengguna = React.lazy(() => import('./views/pengguna/ProfilPengguna'))
+const DaftarPengguna = React.lazy(() => import('./views/pengguna/DaftarPengguna'))
 
 // Components
 const Accordion = React.lazy(() => import('./views/components/accordion/Accordion'))
@@ -99,6 +101,9 @@ export const routes = [
   { path: '/artikel', exact: true, name: 'Artikel', element: ArtikelList },
   { path: '/artikel/tulis', name: 'Tulis Artikel', element: ArtikelEditor },
   { path: '/artikel/edit/:id', name: 'Edit Artikel', element: ArtikelEditor },
+  { path: '/pengguna', exact: true, name: 'Pengguna', element: DaftarPengguna },
+  { path: '/pengguna/profil', name: 'Profil Pengguna', element: ProfilPengguna },
+  { path: '/pengguna/daftar', name: 'Daftar Pengguna', element: DaftarPengguna },
   { path: '/components', name: 'Components', element: Accordion, exact: true },
   { path: '/components/accordion', name: 'Accordion', element: Accordion },
   { path: '/components/alerts', name: 'Alerts', element: Alerts },

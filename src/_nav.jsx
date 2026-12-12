@@ -74,18 +74,13 @@ const _nav = [
     items: [
       {
         component: CNavItem,
-        name: 'Login',
-        to: '/authentication/login',
+        name: 'Profil Pengguna',
+        to: '/pengguna/profil',
       },
       {
         component: CNavItem,
-        name: 'Register',
-        to: '/authentication/register',
-      },
-      {
-        component: CNavItem,
-        name: 'Reset Password',
-        to: '/authentication/reset-password',
+        name: 'Daftar Pengguna',
+        to: '/pengguna/daftar',
       },
     ],
   },

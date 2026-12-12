@@ -35,6 +35,7 @@ import CIcon from '@coreui/icons-react'
 import {
   cilFindInPage,
   cilGrid,
+  cilHistory,
   cilList,
   cilNewspaper,
   cilPen,
@@ -44,8 +45,9 @@ import {
   cilTrash,
 } from '@coreui/icons'
 import { useCms } from '../../context/CmsContext'
+import { articleApi } from '../../services/cmsApi'
 import { formatApiErrorMessage } from '../../services/apiClient'
-import { createSvgPlaceholder, formatDate } from '../../utils/cmsHelpers'
+import { createSvgPlaceholder, formatDate, formatDateTime } from '../../utils/cmsHelpers'
 
 const ArtikelList = () => {
   const navigate = useNavigate()
@@ -67,6 +69,22 @@ const ArtikelList = () => {
   const [previewArticle, setPreviewArticle] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [deleting, setDeleting] = useState(false)
+  const [deletedModalVisible, setDeletedModalVisible] = useState(false)
+  const [deletedArticles, setDeletedArticles] = useState([])
+  const [loadingDeleted, setLoadingDeleted] = useState(false)
+
+  const openDeletedHistory = async () => {
+    setDeletedModalVisible(true)
+    setLoadingDeleted(true)
+    try {
+      const res = await articleApi.list({ onlyDeleted: 'true', limit: 100 })
+      setDeletedArticles(res?.items || [])
+    } catch {
+      setDeletedArticles([])
+    } finally {
+      setLoadingDeleted(false)
+    }
+  }
 
   const articleTopics = useMemo(() => {
     const set = new Set(articles.map((a) => a.topic).filter(Boolean))
@@ -141,7 +159,11 @@ const ArtikelList = () => {
             Eduwisata Belik Ayu.
           </p>
         </CCol>
-        <CCol xs={12} md={4} className="text-md-end d-flex justify-content-md-end gap-2">
+        <CCol xs={12} md={4} className="text-md-end d-flex flex-wrap justify-content-md-end gap-2">
+          <CButton color="secondary" variant="outline" onClick={openDeletedHistory}>
+            <CIcon icon={cilHistory} className="me-1" />
+            Riwayat Hapus
+          </CButton>
           <CButton color="secondary" variant="outline" onClick={refreshAll} disabled={loading}>
             <CIcon icon={cilReload} className="me-1" />
             Muat Ulang
@@ -324,7 +346,13 @@ const ArtikelList = () => {
                         {art.topic || 'Umum'}
                       </CBadge>
                     </CTableDataCell>
-                    <CTableDataCell className="small">{art.authorName}</CTableDataCell>
+                    <CTableDataCell className="small">
+                      <div>{art.authorName}</div>
+                      <div className="text-body-secondary" style={{ fontSize: '0.78rem' }}>
+                        Dibuat: {art.createdByName || art.authorName || '-'}
+                        {art.updatedByName ? ` · Disunting: ${art.updatedByName}` : ''}
+                      </div>
+                    </CTableDataCell>
                     <CTableDataCell className="small text-body-secondary text-nowrap">
                       {formatDate(art.publishedAt || art.createdAt)}
                     </CTableDataCell>
@@ -474,6 +502,15 @@ const ArtikelList = () => {
                 {formatDate(previewArticle.publishedAt || previewArticle.createdAt)}
               </span>
             </div>
+            <div className="small text-body-secondary mb-3">
+              Dibuat oleh: <strong>{previewArticle.createdByName || '-'}</strong>
+              {previewArticle.updatedByName && (
+                <>
+                  {' '}
+                  &middot; Disunting oleh: <strong>{previewArticle.updatedByName}</strong>
+                </>
+              )}
+            </div>
             <h2 className="mb-3">{previewArticle.title}</h2>
             {previewArticle.excerpt && (
               <p className="lead text-body-secondary fs-6 border-start border-4 border-primary ps-3 mb-4">
@@ -536,6 +573,58 @@ const ArtikelList = () => {
           </CButton>
           <CButton color="danger" disabled={deleting} onClick={handleConfirmDelete}>
             {deleting ? 'Menghapus...' : 'Ya, Hapus Artikel'}
+          </CButton>
+        </CModalFooter>
+      </CModal>
+
+      {/* Modal Riwayat Artikel Dihapus */}
+      <CModal size="lg" visible={deletedModalVisible} onClose={() => setDeletedModalVisible(false)}>
+        <CModalHeader>
+          <CModalTitle>Riwayat Artikel Dihapus</CModalTitle>
+        </CModalHeader>
+        <CModalBody className="p-0">
+          {loadingDeleted ? (
+            <div className="text-center py-4">
+              <CSpinner color="primary" size="sm" />
+            </div>
+          ) : deletedArticles.length === 0 ? (
+            <div className="text-center py-4 text-body-secondary">
+              Belum ada artikel yang dihapus.
+            </div>
+          ) : (
+            <CTable hover responsive align="middle" className="mb-0">
+              <CTableHead className="bg-body-tertiary">
+                <CTableRow>
+                  <CTableHeaderCell className="ps-3">Judul Artikel</CTableHeaderCell>
+                  <CTableHeaderCell>Dibuat Oleh</CTableHeaderCell>
+                  <CTableHeaderCell>Disunting Oleh</CTableHeaderCell>
+                  <CTableHeaderCell>Dihapus Oleh</CTableHeaderCell>
+                  <CTableHeaderCell className="pe-3">Waktu Hapus</CTableHeaderCell>
+                </CTableRow>
+              </CTableHead>
+              <CTableBody>
+                {deletedArticles.map((item) => (
+                  <CTableRow key={item.id}>
+                    <CTableDataCell className="ps-3 fw-medium">{item.title}</CTableDataCell>
+                    <CTableDataCell className="small">
+                      {item.createdByName || item.authorName || '-'}
+                    </CTableDataCell>
+                    <CTableDataCell className="small">{item.updatedByName || '-'}</CTableDataCell>
+                    <CTableDataCell className="small text-danger fw-semibold">
+                      {item.deletedByName || '-'}
+                    </CTableDataCell>
+                    <CTableDataCell className="pe-3 small text-body-secondary">
+                      {formatDateTime(item.deletedAt)}
+                    </CTableDataCell>
+                  </CTableRow>
+                ))}
+              </CTableBody>
+            </CTable>
+          )}
+        </CModalBody>
+        <CModalFooter>
+          <CButton color="secondary" variant="ghost" onClick={() => setDeletedModalVisible(false)}>
+            Tutup
           </CButton>
         </CModalFooter>
       </CModal>
