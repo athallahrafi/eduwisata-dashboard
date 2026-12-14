@@ -57,8 +57,14 @@ const Register = () => {
       <CContainer>
         <CRow className="justify-content-center">
           <CCol md={8} lg={6} xl={5}>
-            <div className="d-flex flex-column gap-4" style={{ alignItems: 'center', marginBottom: '1rem' }}>
-              <div className="text-center" style={{ display: 'flex', flexDirection: 'row', alignItems: 'center' }}>
+            <div
+              className="d-flex flex-column gap-4"
+              style={{ alignItems: 'center', marginBottom: '1rem' }}
+            >
+              <div
+                className="text-center"
+                style={{ display: 'flex', flexDirection: 'row', alignItems: 'center' }}
+              >
                 <img src={logo} alt="Logo" style={{ maxWidth: '150px', height: 'auto' }} />
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'start' }}>
                   <h1 className="h4">Eduwisata Belik Ayu</h1>
@@ -78,6 +84,7 @@ const Register = () => {
                       <CFormLabel htmlFor="name">Nama Lengkap</CFormLabel>
                       <CFormInput
                         id="name"
+                        maxLength={120}
                         placeholder="Nama Anda"
                         autoComplete="name"
                         value={name}
@@ -90,6 +97,7 @@ const Register = () => {
                       <CFormInput
                         id="email"
                         type="email"
+                        maxLength={191}
                         placeholder="nama@email.com"
                         autoComplete="email"
                         value={email}
@@ -103,6 +111,7 @@ const Register = () => {
                         <CFormInput
                           id="password"
                           type={showPassword ? 'text' : 'password'}
+                          maxLength={100}
                           placeholder="Password Anda"
                           autoComplete="new-password"
                           value={password}

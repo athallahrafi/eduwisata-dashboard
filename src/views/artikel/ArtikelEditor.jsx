@@ -251,6 +251,7 @@ const ArtikelEditorInner = ({
                   <CFormInput
                     id="art-title"
                     size="lg"
+                    maxLength={220}
                     placeholder="Masukkan judul artikel yang menarik..."
                     value={formData.title}
                     onChange={(e) => handleTitleChange(e.target.value)}
@@ -263,6 +264,7 @@ const ArtikelEditorInner = ({
                   <CFormInput
                     id="art-slug"
                     size="sm"
+                    maxLength={240}
                     placeholder="judul-artikel-anda"
                     value={formData.slug}
                     onChange={(e) => {
@@ -333,6 +335,7 @@ const ArtikelEditorInner = ({
                   <CFormLabel htmlFor="art-author">Penulis</CFormLabel>
                   <CFormInput
                     id="art-author"
+                    maxLength={120}
                     value={formData.authorName}
                     onChange={(e) =>
                       setFormData((prev) => ({ ...prev, authorName: e.target.value }))

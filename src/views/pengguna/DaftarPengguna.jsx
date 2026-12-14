@@ -448,6 +448,7 @@ const DaftarPengguna = () => {
               <CFormLabel htmlFor="edit-user-name">Nama</CFormLabel>
               <CFormInput
                 id="edit-user-name"
+                maxLength={120}
                 value={editForm.name}
                 onChange={(e) => setEditForm((prev) => ({ ...prev, name: e.target.value }))}
                 required
@@ -506,6 +507,7 @@ const DaftarPengguna = () => {
             <CFormInput
               id="admin-reset-pass"
               type="password"
+              maxLength={100}
               placeholder="Minimal 6 karakter"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}

@@ -768,6 +768,7 @@ const AppHeader = () => {
                     <div className="mb-2">
                       <CFormInput
                         size="sm"
+                        maxLength={200}
                         placeholder="Subjek pesan (opsional)..."
                         value={msgSubject}
                         onChange={(e) => setMsgSubject(e.target.value)}
@@ -776,6 +777,7 @@ const AppHeader = () => {
                     <div className="d-flex gap-2">
                       <CFormTextarea
                         rows={2}
+                        maxLength={5000}
                         placeholder={`Tulis pesan untuk ${selectedPeer.name}...`}
                         value={msgBody}
                         onChange={(e) => setMsgBody(e.target.value)}

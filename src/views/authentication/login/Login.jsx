@@ -59,8 +59,14 @@ const Login = () => {
       <CContainer>
         <CRow className="justify-content-center">
           <CCol md={8} lg={6} xl={5}>
-            <div className="d-flex flex-column gap-4" style={{ alignItems: 'center', marginBottom: '1rem' }}>
-              <div className="text-center" style={{ display: 'flex', flexDirection: 'row', alignItems: 'center' }}>
+            <div
+              className="d-flex flex-column gap-4"
+              style={{ alignItems: 'center', marginBottom: '1rem' }}
+            >
+              <div
+                className="text-center"
+                style={{ display: 'flex', flexDirection: 'row', alignItems: 'center' }}
+              >
                 <img src={logo} alt="Logo" style={{ maxWidth: '150px', height: 'auto' }} />
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'start' }}>
                   <h1 className="h4">Eduwisata Belik Ayu</h1>

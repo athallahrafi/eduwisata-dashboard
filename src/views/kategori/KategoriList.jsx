@@ -362,6 +362,7 @@ const KategoriList = () => {
               </CFormLabel>
               <CFormInput
                 id="cat-name"
+                maxLength={120}
                 placeholder="Contoh: Paket Eduwisata"
                 value={formData.name}
                 onChange={(e) => handleNameChange(e.target.value)}
@@ -372,6 +373,7 @@ const KategoriList = () => {
               <CFormLabel htmlFor="cat-slug">Slug URL</CFormLabel>
               <CFormInput
                 id="cat-slug"
+                maxLength={140}
                 placeholder="paket-eduwisata"
                 value={formData.slug}
                 onChange={(e) => handleSlugChange(e.target.value)}
@@ -403,6 +405,7 @@ const KategoriList = () => {
               <CFormTextarea
                 id="cat-desc"
                 rows={3}
+                maxLength={2000}
                 placeholder="Penjelasan singkat mengenai kelompok produk ini..."
                 value={formData.description}
                 onChange={(e) => setFormData((prev) => ({ ...prev, description: e.target.value }))}

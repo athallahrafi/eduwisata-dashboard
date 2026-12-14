@@ -302,6 +302,7 @@ const ProfilPenggunaInner = ({
                     </CFormLabel>
                     <CFormInput
                       id="prof-name"
+                      maxLength={120}
                       value={profileForm.name}
                       onChange={(e) =>
                         setProfileForm((prev) => ({ ...prev, name: e.target.value }))
@@ -316,6 +317,7 @@ const ProfilPenggunaInner = ({
                     <CFormInput
                       id="prof-email"
                       type="email"
+                      maxLength={191}
                       value={profileForm.email}
                       onChange={(e) =>
                         setProfileForm((prev) => ({ ...prev, email: e.target.value }))
@@ -327,6 +329,7 @@ const ProfilPenggunaInner = ({
                     <CFormLabel htmlFor="prof-avatar-url">URL Avatar (Opsional)</CFormLabel>
                     <CFormInput
                       id="prof-avatar-url"
+                      maxLength={2000}
                       placeholder="Otomatis terisi saat unggah file, atau masukkan URL gambar..."
                       value={profileForm.avatar}
                       onChange={(e) =>
@@ -392,6 +395,7 @@ const ProfilPenggunaInner = ({
                     <CFormInput
                       id="prof-new-pass"
                       type="password"
+                      maxLength={100}
                       placeholder="Minimal 6 karakter"
                       value={passwordForm.newPassword}
                       onChange={(e) =>
@@ -405,6 +409,7 @@ const ProfilPenggunaInner = ({
                     <CFormInput
                       id="prof-conf-pass"
                       type="password"
+                      maxLength={100}
                       value={passwordForm.confirmPassword}
                       onChange={(e) =>
                         setPasswordForm((prev) => ({ ...prev, confirmPassword: e.target.value }))

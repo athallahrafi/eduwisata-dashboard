@@ -215,6 +215,7 @@ const ProdukFormInner = ({
                     </CFormLabel>
                     <CFormInput
                       id="prod-name"
+                      maxLength={180}
                       placeholder="Contoh: Paket Edukasi Tanam Padi & Outbound"
                       value={formData.name}
                       onChange={(e) => handleNameChange(e.target.value)}
@@ -225,6 +226,7 @@ const ProdukFormInner = ({
                     <CFormLabel htmlFor="prod-slug">Slug URL</CFormLabel>
                     <CFormInput
                       id="prod-slug"
+                      maxLength={200}
                       placeholder="paket-edukasi-tanam-padi"
                       value={formData.slug}
                       onChange={(e) => {
@@ -265,6 +267,7 @@ const ProdukFormInner = ({
                     <CFormLabel htmlFor="prod-unit">Satuan</CFormLabel>
                     <CFormInput
                       id="prod-unit"
+                      maxLength={50}
                       placeholder="orang / paket / pcs"
                       value={formData.unit}
                       onChange={(e) => setFormData((prev) => ({ ...prev, unit: e.target.value }))}
@@ -303,6 +306,7 @@ const ProdukFormInner = ({
                     <CFormTextarea
                       id="prod-desc"
                       rows={5}
+                      maxLength={10000}
                       placeholder="Jelaskan fasilitas, manfaat, komposisi, atau ketentuan paket..."
                       value={formData.description}
                       onChange={(e) =>
