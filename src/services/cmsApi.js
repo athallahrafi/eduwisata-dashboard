@@ -87,6 +87,33 @@ export const articleApi = {
   remove: (id) => apiRequest(`/articles/${id}`, { method: 'DELETE' }),
 }
 
+export const testimonialApi = {
+  list: (params = {}) => {
+    const qs = new URLSearchParams({ limit: '100', ...params }).toString()
+    return apiRequest(`/testimonials?${qs}`)
+  },
+  getSettings: () => apiRequest('/testimonials/settings'),
+  updateVisibility: (visible) =>
+    apiRequest('/testimonials/settings', { method: 'PUT', body: { visible: Boolean(visible) } }),
+  create: (payload) => apiRequest('/testimonials', { method: 'POST', body: payload }),
+  update: (id, payload) => apiRequest(`/testimonials/${id}`, { method: 'PUT', body: payload }),
+  remove: (id) => apiRequest(`/testimonials/${id}`, { method: 'DELETE' }),
+}
+
+export const pageTextApi = {
+  get: () => apiRequest('/page-texts'),
+  update: (payload) => apiRequest('/page-texts', { method: 'PUT', body: payload }),
+  reset: () => apiRequest('/page-texts/reset', { method: 'POST' }),
+}
+
+export const appearanceApi = {
+  get: () => apiRequest('/appearance'),
+  updateCarousel: (items) => apiRequest('/appearance/carousel', { method: 'PUT', body: { items } }),
+  resetCarousel: () => apiRequest('/appearance/carousel/reset', { method: 'POST' }),
+  updateCovers: (covers) => apiRequest('/appearance/covers', { method: 'PUT', body: covers }),
+  resetCovers: () => apiRequest('/appearance/covers/reset', { method: 'POST' }),
+}
+
 export const uploadApi = {
   image: (file) => {
     const formData = new FormData()

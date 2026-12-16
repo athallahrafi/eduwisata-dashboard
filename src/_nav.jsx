@@ -9,7 +9,17 @@
 
 import React from 'react'
 import CIcon from '@coreui/icons-react'
-import { cilCart, cilNewspaper, cilSpeedometer, cilTags, cilUser } from '@coreui/icons'
+import {
+  cilCart,
+  cilCommentSquare,
+  cilImage,
+  cilLayers,
+  cilNewspaper,
+  cilSpeedometer,
+  cilTags,
+  cilText,
+  cilUser,
+} from '@coreui/icons'
 import { CNavGroup, CNavItem, CNavTitle } from '@coreui/react'
 
 const _nav = [
@@ -62,6 +72,30 @@ const _nav = [
         to: '/artikel/tulis',
       },
     ],
+  },
+  {
+    component: CNavItem,
+    name: 'Testimoni',
+    to: '/testimoni',
+    icon: <CIcon icon={cilCommentSquare} customClassName="nav-icon" />,
+  },
+  {
+    component: CNavItem,
+    name: 'Teks Halaman',
+    to: '/teks-halaman',
+    icon: <CIcon icon={cilText} customClassName="nav-icon" />,
+  },
+  {
+    component: CNavItem,
+    name: 'Carousel',
+    to: '/carousel',
+    icon: <CIcon icon={cilLayers} customClassName="nav-icon" />,
+  },
+  {
+    component: CNavItem,
+    name: 'Sampul',
+    to: '/sampul',
+    icon: <CIcon icon={cilImage} customClassName="nav-icon" />,
   },
   {
     component: CNavTitle,

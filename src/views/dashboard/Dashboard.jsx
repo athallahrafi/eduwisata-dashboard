@@ -21,12 +21,14 @@ import CIcon from '@coreui/icons-react'
 import {
   cilArrowRight,
   cilCart,
+  cilCommentSquare,
   cilNewspaper,
   cilPen,
   cilPeople,
   cilPlus,
   cilReload,
   cilTags,
+  cilText,
 } from '@coreui/icons'
 import { useCms } from '../../context/CmsContext'
 import { API_BASE_URL } from '../../services/apiClient'
@@ -99,6 +101,24 @@ const Dashboard = () => {
             >
               <CIcon icon={cilPen} className="me-1" />
               Tulis Artikel
+            </CButton>
+            <CButton
+              color="info"
+              variant="outline"
+              size="sm"
+              onClick={() => navigate('/testimoni')}
+            >
+              <CIcon icon={cilCommentSquare} className="me-1" />
+              Testimoni
+            </CButton>
+            <CButton
+              color="dark"
+              variant="outline"
+              size="sm"
+              onClick={() => navigate('/teks-halaman')}
+            >
+              <CIcon icon={cilText} className="me-1" />
+              Ubah Teks
             </CButton>
           </div>
         </CCol>

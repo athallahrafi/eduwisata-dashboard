@@ -2,14 +2,19 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import PropTypes from 'prop-types'
 import { useAuth } from './AuthContext'
 import {
+  appearanceApi,
   articleApi,
   categoryApi,
   messageApi,
   notificationApi,
+  pageTextApi,
   productApi,
+  testimonialApi,
   uploadApi,
   userApi,
 } from '../services/cmsApi'
+import { DEFAULT_CAROUSEL_SLIDES, DEFAULT_PAGE_COVERS } from '../constants/defaultAppearance'
+import { DEFAULT_PAGE_TEXTS } from '../constants/defaultPageTexts'
 import { formatApiErrorMessage } from '../services/apiClient'
 
 const CmsContext = createContext(null)
@@ -20,6 +25,11 @@ export const CmsProvider = ({ children }) => {
   const [categories, setCategories] = useState([])
   const [products, setProducts] = useState([])
   const [articles, setArticles] = useState([])
+  const [testimonials, setTestimonials] = useState([])
+  const [testimonialsVisible, setTestimonialsVisible] = useState(true)
+  const [pageTexts, setPageTexts] = useState(DEFAULT_PAGE_TEXTS)
+  const [carouselSlides, setCarouselSlides] = useState(DEFAULT_CAROUSEL_SLIDES)
+  const [pageCovers, setPageCovers] = useState(DEFAULT_PAGE_COVERS)
   const [users, setUsers] = useState([])
   const [onlineUsersCount, setOnlineUsersCount] = useState(0)
   const [notifications, setNotifications] = useState([])
@@ -67,6 +77,11 @@ export const CmsProvider = ({ children }) => {
       setCategories([])
       setProducts([])
       setArticles([])
+      setTestimonials([])
+      setTestimonialsVisible(true)
+      setPageTexts(DEFAULT_PAGE_TEXTS)
+      setCarouselSlides(DEFAULT_CAROUSEL_SLIDES)
+      setPageCovers(DEFAULT_PAGE_COVERS)
       setUsers([])
       setOnlineUsersCount(0)
       setNotifications([])
@@ -78,10 +93,25 @@ export const CmsProvider = ({ children }) => {
     setLoading(true)
     setError('')
     try {
-      const [catData, prodData, artData, userData, notifData, msgData] = await Promise.all([
+      const [
+        catData,
+        prodData,
+        artData,
+        testimonialData,
+        testimonialSettingData,
+        pageTextData,
+        appearanceData,
+        userData,
+        notifData,
+        msgData,
+      ] = await Promise.all([
         categoryApi.list({ limit: 100 }),
         productApi.list({ limit: 100 }),
         articleApi.list({ limit: 100 }),
+        testimonialApi.list({ limit: 100 }).catch(() => null),
+        testimonialApi.getSettings().catch(() => null),
+        pageTextApi.get().catch(() => null),
+        appearanceApi.get().catch(() => null),
         userApi.list().catch(() => null),
         notificationApi.list({ limit: 30 }).catch(() => null),
         messageApi.list({ box: 'inbox', limit: 30 }).catch(() => null),
@@ -89,6 +119,21 @@ export const CmsProvider = ({ children }) => {
       setCategories(catData?.items || [])
       setProducts(prodData?.items || [])
       setArticles(artData?.items || [])
+      if (testimonialData) {
+        setTestimonials(testimonialData.items || [])
+      }
+      if (testimonialSettingData && typeof testimonialSettingData.visible === 'boolean') {
+        setTestimonialsVisible(testimonialSettingData.visible)
+      }
+      if (pageTextData?.texts) {
+        setPageTexts(pageTextData.texts)
+      }
+      if (appearanceData?.carousel) {
+        setCarouselSlides(appearanceData.carousel)
+      }
+      if (appearanceData?.covers) {
+        setPageCovers(appearanceData.covers)
+      }
       if (userData) {
         setUsers(userData.items || [])
         setOnlineUsersCount(userData.onlineCount || 0)
@@ -120,29 +165,61 @@ export const CmsProvider = ({ children }) => {
       categoryApi.list({ limit: 100 }),
       productApi.list({ limit: 100 }),
       articleApi.list({ limit: 100 }),
+      testimonialApi.list({ limit: 100 }).catch(() => null),
+      testimonialApi.getSettings().catch(() => null),
+      pageTextApi.get().catch(() => null),
+      appearanceApi.get().catch(() => null),
       userApi.list().catch(() => null),
       notificationApi.list({ limit: 30 }).catch(() => null),
       messageApi.list({ box: 'inbox', limit: 30 }).catch(() => null),
     ])
-      .then(([catData, prodData, artData, userData, notifData, msgData]) => {
-        if (!active) return
-        setCategories(catData?.items || [])
-        setProducts(prodData?.items || [])
-        setArticles(artData?.items || [])
-        if (userData) {
-          setUsers(userData.items || [])
-          setOnlineUsersCount(userData.onlineCount || 0)
-        }
-        if (notifData) {
-          setNotifications(notifData.items || [])
-          setUnreadNotifications(notifData.unreadCount || 0)
-        }
-        if (msgData) {
-          setInboxMessages(msgData.items || [])
-          setUnreadMessages(msgData.unreadCount || 0)
-        }
-        setError('')
-      })
+      .then(
+        ([
+          catData,
+          prodData,
+          artData,
+          testimonialData,
+          testimonialSettingData,
+          pageTextData,
+          appearanceData,
+          userData,
+          notifData,
+          msgData,
+        ]) => {
+          if (!active) return
+          setCategories(catData?.items || [])
+          setProducts(prodData?.items || [])
+          setArticles(artData?.items || [])
+          if (testimonialData) {
+            setTestimonials(testimonialData.items || [])
+          }
+          if (testimonialSettingData && typeof testimonialSettingData.visible === 'boolean') {
+            setTestimonialsVisible(testimonialSettingData.visible)
+          }
+          if (pageTextData?.texts) {
+            setPageTexts(pageTextData.texts)
+          }
+          if (appearanceData?.carousel) {
+            setCarouselSlides(appearanceData.carousel)
+          }
+          if (appearanceData?.covers) {
+            setPageCovers(appearanceData.covers)
+          }
+          if (userData) {
+            setUsers(userData.items || [])
+            setOnlineUsersCount(userData.onlineCount || 0)
+          }
+          if (notifData) {
+            setNotifications(notifData.items || [])
+            setUnreadNotifications(notifData.unreadCount || 0)
+          }
+          if (msgData) {
+            setInboxMessages(msgData.items || [])
+            setUnreadMessages(msgData.unreadCount || 0)
+          }
+          setError('')
+        },
+      )
       .catch((err) => {
         if (!active) return
         setError(formatApiErrorMessage(err, 'Gagal memuat data CMS dari server.'))
@@ -379,6 +456,118 @@ export const CmsProvider = ({ children }) => {
     [articles, refreshNotifications],
   )
 
+  // --- Testimonials CRUD & Visibility ---
+  const toggleTestimonialsVisible = useCallback(
+    async (nextVisible) => {
+      const targetVisible = typeof nextVisible === 'boolean' ? nextVisible : !testimonialsVisible
+      const updated = await testimonialApi.updateVisibility(targetVisible)
+      setTestimonialsVisible(Boolean(updated?.visible))
+      refreshNotifications()
+      return updated
+    },
+    [testimonialsVisible, refreshNotifications],
+  )
+
+  const addTestimonial = useCallback(
+    async (payload) => {
+      const created = await testimonialApi.create({
+        title: payload.title.trim(),
+        author: payload.author.trim(),
+        content: payload.content.trim(),
+        coverImage: payload.coverImage?.trim() || null,
+        socialUrl: payload.socialUrl?.trim() || null,
+      })
+      setTestimonials((prev) => [created, ...prev])
+      refreshNotifications()
+      return created
+    },
+    [refreshNotifications],
+  )
+
+  const updateTestimonial = useCallback(
+    async (id, payload) => {
+      const updated = await testimonialApi.update(id, {
+        title: payload.title.trim(),
+        author: payload.author.trim(),
+        content: payload.content.trim(),
+        coverImage: payload.coverImage?.trim() || null,
+        socialUrl: payload.socialUrl?.trim() || null,
+      })
+      setTestimonials((prev) => prev.map((item) => (item.id === id ? updated : item)))
+      refreshNotifications()
+      return updated
+    },
+    [refreshNotifications],
+  )
+
+  const deleteTestimonial = useCallback(
+    async (id) => {
+      await testimonialApi.remove(id)
+      setTestimonials((prev) => prev.filter((item) => item.id !== id))
+      refreshNotifications()
+    },
+    [refreshNotifications],
+  )
+
+  // --- Page Texts ---
+  const updatePageTexts = useCallback(
+    async (payload) => {
+      const updated = await pageTextApi.update(payload)
+      if (updated?.texts) {
+        setPageTexts(updated.texts)
+      }
+      refreshNotifications()
+      return updated
+    },
+    [refreshNotifications],
+  )
+
+  const resetPageTexts = useCallback(async () => {
+    const updated = await pageTextApi.reset()
+    setPageTexts(updated?.texts || DEFAULT_PAGE_TEXTS)
+    refreshNotifications()
+    return updated
+  }, [refreshNotifications])
+
+  // --- Appearance: Carousel & Page Covers ---
+  const saveCarouselSlides = useCallback(
+    async (items) => {
+      const updated = await appearanceApi.updateCarousel(items)
+      if (Array.isArray(updated?.carousel)) {
+        setCarouselSlides(updated.carousel)
+      }
+      refreshNotifications()
+      return updated
+    },
+    [refreshNotifications],
+  )
+
+  const resetCarouselSlides = useCallback(async () => {
+    const updated = await appearanceApi.resetCarousel()
+    setCarouselSlides(updated?.carousel || DEFAULT_CAROUSEL_SLIDES)
+    refreshNotifications()
+    return updated
+  }, [refreshNotifications])
+
+  const savePageCovers = useCallback(
+    async (covers) => {
+      const updated = await appearanceApi.updateCovers(covers)
+      if (updated?.covers) {
+        setPageCovers(updated.covers)
+      }
+      refreshNotifications()
+      return updated
+    },
+    [refreshNotifications],
+  )
+
+  const resetPageCovers = useCallback(async () => {
+    const updated = await appearanceApi.resetCovers()
+    setPageCovers(updated?.covers || DEFAULT_PAGE_COVERS)
+    refreshNotifications()
+    return updated
+  }, [refreshNotifications])
+
   const uploadImage = useCallback(async (file) => {
     return uploadApi.image(file)
   }, [])
@@ -395,6 +584,10 @@ export const CmsProvider = ({ children }) => {
     () => (isAuthenticated ? articles : []),
     [isAuthenticated, articles],
   )
+  const activeTestimonials = useMemo(
+    () => (isAuthenticated ? testimonials : []),
+    [isAuthenticated, testimonials],
+  )
 
   const categoryMap = useMemo(() => {
     return activeCategories.reduce((acc, cat) => {
@@ -408,6 +601,11 @@ export const CmsProvider = ({ children }) => {
       categories: activeCategories,
       products: activeProducts,
       articles: activeArticles,
+      testimonials: activeTestimonials,
+      testimonialsVisible: isAuthenticated ? testimonialsVisible : true,
+      pageTexts: isAuthenticated ? pageTexts : DEFAULT_PAGE_TEXTS,
+      carouselSlides: isAuthenticated ? carouselSlides : DEFAULT_CAROUSEL_SLIDES,
+      pageCovers: isAuthenticated ? pageCovers : DEFAULT_PAGE_COVERS,
       users: isAuthenticated ? users : [],
       onlineUsersCount: isAuthenticated ? onlineUsersCount : 0,
       notifications: isAuthenticated ? notifications : [],
@@ -436,12 +634,27 @@ export const CmsProvider = ({ children }) => {
       updateArticle,
       deleteArticle,
       toggleArticleStatus,
+      toggleTestimonialsVisible,
+      addTestimonial,
+      updateTestimonial,
+      deleteTestimonial,
+      updatePageTexts,
+      resetPageTexts,
+      saveCarouselSlides,
+      resetCarouselSlides,
+      savePageCovers,
+      resetPageCovers,
       uploadImage,
     }),
     [
       activeCategories,
       activeProducts,
       activeArticles,
+      activeTestimonials,
+      testimonialsVisible,
+      pageTexts,
+      carouselSlides,
+      pageCovers,
       isAuthenticated,
       users,
       onlineUsersCount,
@@ -470,6 +683,16 @@ export const CmsProvider = ({ children }) => {
       updateArticle,
       deleteArticle,
       toggleArticleStatus,
+      toggleTestimonialsVisible,
+      addTestimonial,
+      updateTestimonial,
+      deleteTestimonial,
+      updatePageTexts,
+      resetPageTexts,
+      saveCarouselSlides,
+      resetCarouselSlides,
+      savePageCovers,
+      resetPageCovers,
       uploadImage,
     ],
   )

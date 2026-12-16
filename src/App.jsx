@@ -23,6 +23,18 @@ import { AuthProvider } from './context/AuthContext'
 import { CmsProvider } from './context/CmsContext'
 import './scss/style.scss'
 
+// Normalize direct path URLs (e.g. /testimoni) into HashRouter format (/#/testimoni)
+if (
+  typeof window !== 'undefined' &&
+  !window.location.hash &&
+  window.location.pathname &&
+  window.location.pathname !== '/' &&
+  window.location.pathname !== '/index.html'
+) {
+  const normalizedPath = window.location.pathname.replace(/\/+$/, '') || '/'
+  window.history.replaceState(null, '', `/#${normalizedPath}${window.location.search}`)
+}
+
 // We use those styles to show code examples, you should remove them in your application.
 import './scss/examples.scss'
 

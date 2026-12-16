@@ -17,6 +17,12 @@
     <title>Dashboard - Eduwisata Belik Ayu</title>
     <link rel="manifest" href="/manifest.json">
     <link rel="shortcut icon" href="/eduwisata.ico">
+    <script>
+      if (!window.location.hash && window.location.pathname !== '/' && window.location.pathname !== '/index.html') {
+        var cleanPath = window.location.pathname.replace(/\/+$/, '') || '/';
+        window.location.replace('/#' + cleanPath + window.location.search);
+      }
+    </script>
   </head>
   <body>
     <noscript>

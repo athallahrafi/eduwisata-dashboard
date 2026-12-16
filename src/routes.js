@@ -24,6 +24,10 @@ const ProdukForm = React.lazy(() => import('./views/produk/ProdukForm'))
 const KategoriList = React.lazy(() => import('./views/kategori/KategoriList'))
 const ArtikelList = React.lazy(() => import('./views/artikel/ArtikelList'))
 const ArtikelEditor = React.lazy(() => import('./views/artikel/ArtikelEditor'))
+const TestimoniList = React.lazy(() => import('./views/testimoni/TestimoniList'))
+const TeksHalaman = React.lazy(() => import('./views/teks/TeksHalaman'))
+const CarouselManager = React.lazy(() => import('./views/carousel/CarouselManager'))
+const SampulManager = React.lazy(() => import('./views/sampul/SampulManager'))
 const ProfilPengguna = React.lazy(() => import('./views/pengguna/ProfilPengguna'))
 const DaftarPengguna = React.lazy(() => import('./views/pengguna/DaftarPengguna'))
 
@@ -101,6 +105,10 @@ export const routes = [
   { path: '/artikel', exact: true, name: 'Artikel', element: ArtikelList },
   { path: '/artikel/tulis', name: 'Tulis Artikel', element: ArtikelEditor },
   { path: '/artikel/edit/:id', name: 'Edit Artikel', element: ArtikelEditor },
+  { path: '/testimoni', name: 'Testimoni', element: TestimoniList },
+  { path: '/teks-halaman', name: 'Teks Halaman', element: TeksHalaman },
+  { path: '/carousel', name: 'Carousel', element: CarouselManager },
+  { path: '/sampul', name: 'Sampul Halaman', element: SampulManager },
   { path: '/pengguna', exact: true, name: 'Pengguna', element: DaftarPengguna },
   { path: '/pengguna/profil', name: 'Profil Pengguna', element: ProfilPengguna },
   { path: '/pengguna/daftar', name: 'Daftar Pengguna', element: DaftarPengguna },
