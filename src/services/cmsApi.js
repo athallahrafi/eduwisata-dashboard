@@ -114,6 +114,39 @@ export const appearanceApi = {
   resetCovers: () => apiRequest('/appearance/covers/reset', { method: 'POST' }),
 }
 
+export const partnerApi = {
+  list: (params = {}) => {
+    const qs = new URLSearchParams(params).toString()
+    return apiRequest(`/partners${qs ? `?${qs}` : ''}`)
+  },
+  get: (id) => apiRequest(`/partners/${id}`),
+  create: (payload) => apiRequest('/partners', { method: 'POST', body: payload }),
+  update: (id, payload) => apiRequest(`/partners/${id}`, { method: 'PUT', body: payload }),
+  remove: (id) => apiRequest(`/partners/${id}`, { method: 'DELETE' }),
+  reorder: (orderedIds) =>
+    apiRequest('/partners/reorder', { method: 'PATCH', body: { orderedIds } }),
+  reset: () => apiRequest('/partners/reset', { method: 'POST' }),
+}
+
+export const instagramApi = {
+  getStatus: () => apiRequest('/instagram/status'),
+  getOAuthUrl: () => apiRequest('/instagram/oauth-url'),
+  refreshFeed: () => apiRequest('/instagram/refresh', { method: 'POST' }),
+  updateSettings: (payload) => apiRequest('/instagram/settings', { method: 'PUT', body: payload }),
+  saveToken: (payload) => apiRequest('/instagram/token', { method: 'PUT', body: payload }),
+  disconnect: () => apiRequest('/instagram/token', { method: 'DELETE' }),
+}
+
+export const footerSocialApi = {
+  get: () => apiRequest('/footer-socials'),
+  update: (payload) =>
+    apiRequest('/footer-socials', {
+      method: 'PUT',
+      body: Array.isArray(payload) ? { items: payload } : payload,
+    }),
+  reset: () => apiRequest('/footer-socials/reset', { method: 'POST' }),
+}
+
 export const uploadApi = {
   image: (file) => {
     const formData = new FormData()

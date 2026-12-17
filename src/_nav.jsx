@@ -10,8 +10,11 @@
 import React from 'react'
 import CIcon from '@coreui/icons-react'
 import {
+  cilCamera,
   cilCart,
+  cilColumns,
   cilCommentSquare,
+  cilHandshake,
   cilImage,
   cilLayers,
   cilNewspaper,
@@ -96,6 +99,24 @@ const _nav = [
     name: 'Sampul',
     to: '/sampul',
     icon: <CIcon icon={cilImage} customClassName="nav-icon" />,
+  },
+  {
+    component: CNavItem,
+    name: 'Mitra',
+    to: '/mitra',
+    icon: <CIcon icon={cilHandshake} customClassName="nav-icon" />,
+  },
+  {
+    component: CNavItem,
+    name: 'Instagram',
+    to: '/instagram',
+    icon: <CIcon icon={cilCamera} customClassName="nav-icon" />,
+  },
+  {
+    component: CNavItem,
+    name: 'Footer',
+    to: '/footer',
+    icon: <CIcon icon={cilColumns} customClassName="nav-icon" />,
   },
   {
     component: CNavTitle,

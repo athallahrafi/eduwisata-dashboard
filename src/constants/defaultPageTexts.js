@@ -9,6 +9,11 @@ export const DEFAULT_PAGE_TEXTS = {
     pageTitle: 'Eduwisata Belik Ayu',
     pageSubtitle:
       'Wisata edukasi alam, pertanian organik, kuliner tradisional, dan pemberdayaan UMKM desa.',
+    trustBar1: 'Panen Langsung dari Kebun',
+    trustBar2: 'Wisata Edukasi Keluarga',
+    trustBar3: 'Harga Ramah Petani Lokal',
+    trustBar4: 'Budidaya Terawat & Bersih',
+    trustBar5: 'Kebun Wilayah DIY',
   },
   products: {
     pageTitle: 'Produk & Paket Eduwisata',

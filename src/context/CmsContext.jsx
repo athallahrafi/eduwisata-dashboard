@@ -5,9 +5,12 @@ import {
   appearanceApi,
   articleApi,
   categoryApi,
+  footerSocialApi,
+  instagramApi,
   messageApi,
   notificationApi,
   pageTextApi,
+  partnerApi,
   productApi,
   testimonialApi,
   uploadApi,
@@ -30,6 +33,10 @@ export const CmsProvider = ({ children }) => {
   const [pageTexts, setPageTexts] = useState(DEFAULT_PAGE_TEXTS)
   const [carouselSlides, setCarouselSlides] = useState(DEFAULT_CAROUSEL_SLIDES)
   const [pageCovers, setPageCovers] = useState(DEFAULT_PAGE_COVERS)
+  const [partners, setPartners] = useState([])
+  const [instagramStatus, setInstagramStatus] = useState(null)
+  const [footerSocials, setFooterSocials] = useState([])
+  const [footerConfig, setFooterConfig] = useState(null)
   const [users, setUsers] = useState([])
   const [onlineUsersCount, setOnlineUsersCount] = useState(0)
   const [notifications, setNotifications] = useState([])
@@ -82,6 +89,10 @@ export const CmsProvider = ({ children }) => {
       setPageTexts(DEFAULT_PAGE_TEXTS)
       setCarouselSlides(DEFAULT_CAROUSEL_SLIDES)
       setPageCovers(DEFAULT_PAGE_COVERS)
+      setPartners([])
+      setInstagramStatus(null)
+      setFooterSocials([])
+      setFooterConfig(null)
       setUsers([])
       setOnlineUsersCount(0)
       setNotifications([])
@@ -101,6 +112,9 @@ export const CmsProvider = ({ children }) => {
         testimonialSettingData,
         pageTextData,
         appearanceData,
+        partnerData,
+        instagramData,
+        footerSocialData,
         userData,
         notifData,
         msgData,
@@ -112,6 +126,9 @@ export const CmsProvider = ({ children }) => {
         testimonialApi.getSettings().catch(() => null),
         pageTextApi.get().catch(() => null),
         appearanceApi.get().catch(() => null),
+        partnerApi.list().catch(() => null),
+        instagramApi.getStatus().catch(() => null),
+        footerSocialApi.get().catch(() => null),
         userApi.list().catch(() => null),
         notificationApi.list({ limit: 30 }).catch(() => null),
         messageApi.list({ box: 'inbox', limit: 30 }).catch(() => null),
@@ -133,6 +150,18 @@ export const CmsProvider = ({ children }) => {
       }
       if (appearanceData?.covers) {
         setPageCovers(appearanceData.covers)
+      }
+      if (partnerData?.items) {
+        setPartners(partnerData.items)
+      }
+      if (instagramData) {
+        setInstagramStatus(instagramData)
+      }
+      if (footerSocialData?.items) {
+        setFooterSocials(footerSocialData.items)
+      }
+      if (footerSocialData?.config) {
+        setFooterConfig(footerSocialData.config)
       }
       if (userData) {
         setUsers(userData.items || [])
@@ -169,6 +198,9 @@ export const CmsProvider = ({ children }) => {
       testimonialApi.getSettings().catch(() => null),
       pageTextApi.get().catch(() => null),
       appearanceApi.get().catch(() => null),
+      partnerApi.list().catch(() => null),
+      instagramApi.getStatus().catch(() => null),
+      footerSocialApi.get().catch(() => null),
       userApi.list().catch(() => null),
       notificationApi.list({ limit: 30 }).catch(() => null),
       messageApi.list({ box: 'inbox', limit: 30 }).catch(() => null),
@@ -182,6 +214,9 @@ export const CmsProvider = ({ children }) => {
           testimonialSettingData,
           pageTextData,
           appearanceData,
+          partnerData,
+          instagramData,
+          footerSocialData,
           userData,
           notifData,
           msgData,
@@ -204,6 +239,18 @@ export const CmsProvider = ({ children }) => {
           }
           if (appearanceData?.covers) {
             setPageCovers(appearanceData.covers)
+          }
+          if (partnerData?.items) {
+            setPartners(partnerData.items)
+          }
+          if (instagramData) {
+            setInstagramStatus(instagramData)
+          }
+          if (footerSocialData?.items) {
+            setFooterSocials(footerSocialData.items)
+          }
+          if (footerSocialData?.config) {
+            setFooterConfig(footerSocialData.config)
           }
           if (userData) {
             setUsers(userData.items || [])
@@ -568,6 +615,119 @@ export const CmsProvider = ({ children }) => {
     return updated
   }, [refreshNotifications])
 
+  const addPartner = useCallback(
+    async (payload) => {
+      const created = await partnerApi.create(payload)
+      setPartners((prev) => [...prev, created])
+      refreshNotifications()
+      return created
+    },
+    [refreshNotifications],
+  )
+
+  const updatePartner = useCallback(
+    async (id, payload) => {
+      const updated = await partnerApi.update(id, payload)
+      setPartners((prev) => prev.map((item) => (item.id === id ? updated : item)))
+      refreshNotifications()
+      return updated
+    },
+    [refreshNotifications],
+  )
+
+  const deletePartner = useCallback(
+    async (id) => {
+      await partnerApi.remove(id)
+      setPartners((prev) => prev.filter((item) => item.id !== id))
+      refreshNotifications()
+    },
+    [refreshNotifications],
+  )
+
+  const reorderPartners = useCallback(
+    async (orderedIds) => {
+      const res = await partnerApi.reorder(orderedIds)
+      if (res?.items) {
+        setPartners(res.items)
+      }
+      refreshNotifications()
+      return res
+    },
+    [refreshNotifications],
+  )
+
+  const resetPartners = useCallback(async () => {
+    const res = await partnerApi.reset()
+    if (res?.items) {
+      setPartners(res.items)
+    }
+    refreshNotifications()
+    return res
+  }, [refreshNotifications])
+
+  const refreshInstagramFeed = useCallback(async () => {
+    const res = await instagramApi.refreshFeed()
+    setInstagramStatus(res)
+    return res
+  }, [])
+
+  const getInstagramOAuthUrl = useCallback(async () => {
+    return instagramApi.getOAuthUrl()
+  }, [])
+
+  const updateInstagramSettings = useCallback(
+    async (payload) => {
+      const res = await instagramApi.updateSettings(payload)
+      setInstagramStatus(res)
+      refreshNotifications()
+      return res
+    },
+    [refreshNotifications],
+  )
+
+  const disconnectInstagram = useCallback(async () => {
+    const res = await instagramApi.disconnect()
+    setInstagramStatus(res)
+    return res
+  }, [])
+
+  const saveInstagramToken = useCallback(
+    async (payload) => {
+      const res = await instagramApi.saveToken(payload)
+      setInstagramStatus(res)
+      refreshNotifications()
+      return res
+    },
+    [refreshNotifications],
+  )
+
+  const updateFooterSocials = useCallback(
+    async (payload) => {
+      const res = await footerSocialApi.update(payload)
+      if (res?.items) {
+        setFooterSocials(res.items)
+      }
+      if (res?.config) {
+        setFooterConfig(res.config)
+      }
+      refreshNotifications()
+      return res
+    },
+    [refreshNotifications],
+  )
+
+  const resetFooterSocials = useCallback(async () => {
+    const res = await footerSocialApi.reset()
+    if (res?.items) {
+      setFooterSocials(res.items)
+    }
+    if (res?.config) {
+      setFooterConfig(res.config)
+    }
+    refreshNotifications()
+    return res
+  }, [refreshNotifications])
+
   const uploadImage = useCallback(async (file) => {
     return uploadApi.image(file)
   }, [])
@@ -588,6 +748,10 @@ export const CmsProvider = ({ children }) => {
     () => (isAuthenticated ? testimonials : []),
     [isAuthenticated, testimonials],
   )
+  const activePartners = useMemo(
+    () => (isAuthenticated ? partners : []),
+    [isAuthenticated, partners],
+  )
 
   const categoryMap = useMemo(() => {
     return activeCategories.reduce((acc, cat) => {
@@ -606,6 +770,10 @@ export const CmsProvider = ({ children }) => {
       pageTexts: isAuthenticated ? pageTexts : DEFAULT_PAGE_TEXTS,
       carouselSlides: isAuthenticated ? carouselSlides : DEFAULT_CAROUSEL_SLIDES,
       pageCovers: isAuthenticated ? pageCovers : DEFAULT_PAGE_COVERS,
+      partners: activePartners,
+      instagramStatus: isAuthenticated ? instagramStatus : null,
+      footerSocials: isAuthenticated ? footerSocials : [],
+      footerConfig: isAuthenticated ? footerConfig : null,
       users: isAuthenticated ? users : [],
       onlineUsersCount: isAuthenticated ? onlineUsersCount : 0,
       notifications: isAuthenticated ? notifications : [],
@@ -644,6 +812,18 @@ export const CmsProvider = ({ children }) => {
       resetCarouselSlides,
       savePageCovers,
       resetPageCovers,
+      addPartner,
+      updatePartner,
+      deletePartner,
+      reorderPartners,
+      resetPartners,
+      refreshInstagramFeed,
+      getInstagramOAuthUrl,
+      updateInstagramSettings,
+      saveInstagramToken,
+      disconnectInstagram,
+      updateFooterSocials,
+      resetFooterSocials,
       uploadImage,
     }),
     [
@@ -651,6 +831,10 @@ export const CmsProvider = ({ children }) => {
       activeProducts,
       activeArticles,
       activeTestimonials,
+      activePartners,
+      instagramStatus,
+      footerSocials,
+      footerConfig,
       testimonialsVisible,
       pageTexts,
       carouselSlides,
@@ -693,6 +877,18 @@ export const CmsProvider = ({ children }) => {
       resetCarouselSlides,
       savePageCovers,
       resetPageCovers,
+      addPartner,
+      updatePartner,
+      deletePartner,
+      reorderPartners,
+      resetPartners,
+      refreshInstagramFeed,
+      getInstagramOAuthUrl,
+      updateInstagramSettings,
+      saveInstagramToken,
+      disconnectInstagram,
+      updateFooterSocials,
+      resetFooterSocials,
       uploadImage,
     ],
   )

@@ -24,6 +24,12 @@ import {
 import CIcon from '@coreui/icons-react'
 import { cilHistory, cilReload, cilSave, cilText } from '@coreui/icons'
 import { DEFAULT_PAGE_TEXTS } from '../../constants/defaultPageTexts'
+import {
+  DEFAULT_FOOTER_SOCIALS,
+  buildSocialUrl,
+  extractSocialHandle,
+} from '../../constants/footerSocialPlatforms'
+import FooterSocialFields from '../../components/FooterSocialFields'
 import { useCms } from '../../context/CmsContext'
 import { formatApiErrorMessage } from '../../services/apiClient'
 
@@ -32,14 +38,30 @@ const TABS = [
     id: 'home',
     label: 'Beranda',
     description:
-      'Judul dan deskripsi pengantar utama halaman Beranda (/). Untuk foto & keterangan carousel, gunakan menu Carousel.',
+      'Judul, tagline utama, dan 5 teks poin keunggulan (Trust Bar) pada halaman Beranda (/). Untuk foto & keterangan carousel, gunakan menu Carousel.',
     groups: [
       {
-        title: 'Header Utama Beranda',
+        title: 'Judul & Tagline Halaman Home',
         section: 'home',
         fields: [
           { key: 'pageTitle', label: 'Judul Halaman Utama', type: 'input' },
-          { key: 'pageSubtitle', label: 'Deskripsi Pengantar Beranda', type: 'textarea', rows: 2 },
+          {
+            key: 'pageSubtitle',
+            label: 'Tagline / Deskripsi Halaman Home',
+            type: 'textarea',
+            rows: 2,
+          },
+        ],
+      },
+      {
+        title: '5 Tagline Keunggulan (Bar di Bawah Carousel)',
+        section: 'home',
+        fields: [
+          { key: 'trustBar1', label: 'Tagline Poin 1', type: 'input' },
+          { key: 'trustBar2', label: 'Tagline Poin 2', type: 'input' },
+          { key: 'trustBar3', label: 'Tagline Poin 3', type: 'input' },
+          { key: 'trustBar4', label: 'Tagline Poin 4', type: 'input' },
+          { key: 'trustBar5', label: 'Tagline Poin 5', type: 'input' },
         ],
       },
     ],
@@ -192,18 +214,25 @@ const TABS = [
   },
 ]
 
+const DEFAULT_SOCIAL_FALLBACK = DEFAULT_FOOTER_SOCIALS
+
 const TeksHalaman = () => {
   const {
     pageTexts,
+    footerSocials,
     loading,
     error: cmsError,
     refreshAll,
     updatePageTexts,
     resetPageTexts,
+    updateFooterSocials,
+    resetFooterSocials,
   } = useCms()
 
   const [activeTab, setActiveTab] = useState('home')
   const [edits, setEdits] = useState({})
+  const [socialDraft, setSocialDraft] = useState(null)
+  const [savingSocials, setSavingSocials] = useState(false)
   const [saving, setSaving] = useState(false)
   const [resetting, setResetting] = useState(false)
   const [resetModalVisible, setResetModalVisible] = useState(false)
@@ -234,7 +263,77 @@ const TeksHalaman = () => {
 
   const handleReload = async () => {
     setEdits({})
+    setSocialDraft(null)
     await refreshAll()
+  }
+
+  const activeSocialList = useMemo(() => {
+    if (socialDraft) return socialDraft
+    return Array.isArray(footerSocials) && footerSocials.length > 0
+      ? footerSocials
+      : DEFAULT_SOCIAL_FALLBACK
+  }, [socialDraft, footerSocials])
+
+  const handleSocialChange = (id, patch) => {
+    setSocialDraft((prev) => {
+      const base =
+        prev ||
+        (Array.isArray(footerSocials) && footerSocials.length > 0
+          ? footerSocials
+          : DEFAULT_SOCIAL_FALLBACK)
+      return base.map((item) => (item.id === id ? { ...item, ...patch } : item))
+    })
+  }
+
+  const handleSaveSocials = async (e) => {
+    e.preventDefault()
+    setSavingSocials(true)
+    setFeedback(null)
+    try {
+      await updateFooterSocials(
+        activeSocialList.map((item) => {
+          const cleanHandle = extractSocialHandle(item.id, item.username).trim() || item.label
+          return {
+            id: item.id,
+            username: cleanHandle,
+            url: buildSocialUrl(item.id, cleanHandle),
+            enabled: Boolean(item.enabled),
+          }
+        }),
+      )
+      setSocialDraft(null)
+      setFeedback({
+        color: 'success',
+        text: 'Pengaturan username & status sosial media footer berhasil disimpan.',
+      })
+    } catch (err) {
+      setFeedback({
+        color: 'danger',
+        text: formatApiErrorMessage(err, 'Gagal menyimpan pengaturan sosial media footer.'),
+      })
+    } finally {
+      setSavingSocials(false)
+    }
+  }
+
+  const handleResetSocials = async () => {
+    setSavingSocials(true)
+    setFeedback(null)
+    try {
+      await resetFooterSocials()
+      setSocialDraft(null)
+      setFeedback({
+        color: 'info',
+        text: 'Sosial media footer berhasil dikembalikan ke pengaturan default.',
+      })
+    } catch (err) {
+      setFeedback({
+        color: 'danger',
+        text: formatApiErrorMessage(err, 'Gagal mereset sosial media footer.'),
+      })
+    } finally {
+      setSavingSocials(false)
+    }
   }
 
   const handleSave = async (e) => {
@@ -412,6 +511,46 @@ const TeksHalaman = () => {
           </CForm>
         </CCardBody>
       </CCard>
+
+      {activeTab === 'footer' && (
+        <CCard className="mb-4">
+          <CCardHeader className="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+              <strong>Sosial Media Footer (Username &amp; Status Tampil)</strong>
+              <div className="small text-body-secondary">
+                Atur teks username yang tampil di footer website. Nonaktifkan switch bila platform
+                tidak ingin ditampilkan.
+              </div>
+            </div>
+            <CButton
+              color="secondary"
+              variant="outline"
+              size="sm"
+              disabled={savingSocials}
+              onClick={handleResetSocials}
+            >
+              Reset Default
+            </CButton>
+          </CCardHeader>
+          <CCardBody>
+            <CForm onSubmit={handleSaveSocials}>
+              <div className="mb-3">
+                <FooterSocialFields
+                  items={activeSocialList}
+                  idPrefix="footer-social"
+                  onChangeItem={handleSocialChange}
+                />
+              </div>
+              <div className="d-flex justify-content-end">
+                <CButton color="primary" type="submit" disabled={savingSocials}>
+                  <CIcon icon={cilSave} className="me-1" />
+                  {savingSocials ? 'Menyimpan...' : 'Simpan Sosial Media Footer'}
+                </CButton>
+              </div>
+            </CForm>
+          </CCardBody>
+        </CCard>
+      )}
 
       {/* Modal Konfirmasi Reset */}
       <CModal visible={resetModalVisible} onClose={() => !resetting && setResetModalVisible(false)}>

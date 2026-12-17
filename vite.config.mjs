@@ -3,6 +3,8 @@ import react from '@vitejs/plugin-react'
 import path from 'node:path'
 import autoprefixer from 'autoprefixer'
 
+// ini adalah vite.config.mjs, konfigurasi Vite untuk proyek Eduwisata Belik Ayu-dashboard dengan core UI. File ini mengatur plugin React, alias path, dan pengaturan build serta server.
+
 export default defineConfig(() => {
   return {
     base: './',

@@ -28,6 +28,9 @@ const TestimoniList = React.lazy(() => import('./views/testimoni/TestimoniList')
 const TeksHalaman = React.lazy(() => import('./views/teks/TeksHalaman'))
 const CarouselManager = React.lazy(() => import('./views/carousel/CarouselManager'))
 const SampulManager = React.lazy(() => import('./views/sampul/SampulManager'))
+const MitraList = React.lazy(() => import('./views/mitra/MitraList'))
+const InstagramManager = React.lazy(() => import('./views/instagram/InstagramManager'))
+const FooterManager = React.lazy(() => import('./views/footer/FooterManager'))
 const ProfilPengguna = React.lazy(() => import('./views/pengguna/ProfilPengguna'))
 const DaftarPengguna = React.lazy(() => import('./views/pengguna/DaftarPengguna'))
 
@@ -109,6 +112,9 @@ export const routes = [
   { path: '/teks-halaman', name: 'Teks Halaman', element: TeksHalaman },
   { path: '/carousel', name: 'Carousel', element: CarouselManager },
   { path: '/sampul', name: 'Sampul Halaman', element: SampulManager },
+  { path: '/mitra', name: 'Mitra & CSR', element: MitraList },
+  { path: '/instagram', name: 'Sosial Media Instagram', element: InstagramManager },
+  { path: '/footer', name: 'Pengaturan Footer', element: FooterManager },
   { path: '/pengguna', exact: true, name: 'Pengguna', element: DaftarPengguna },
   { path: '/pengguna/profil', name: 'Profil Pengguna', element: ProfilPengguna },
   { path: '/pengguna/daftar', name: 'Daftar Pengguna', element: DaftarPengguna },

@@ -46,6 +46,13 @@ import {
   cilTrash,
 } from '@coreui/icons'
 import { useCms } from '../../context/CmsContext'
+import {
+  ATTRIBUTE_LABELS,
+  CARE_DIFFICULTY_OPTIONS,
+  FLOWER_COLOR_OPTIONS,
+  GROWTH_STAGE_OPTIONS,
+  resolveProductCategoryType,
+} from '../../constants/productAttributeOptions'
 import { productApi } from '../../services/cmsApi'
 import { formatApiErrorMessage } from '../../services/apiClient'
 import {
@@ -72,6 +79,10 @@ const ProdukList = () => {
   const [search, setSearch] = useState('')
   const [filterCategory, setFilterCategory] = useState('all')
   const [filterStatus, setFilterStatus] = useState('all')
+  const [filterFlowerColor, setFilterFlowerColor] = useState('all')
+  const [filterGrowthStage, setFilterGrowthStage] = useState('all')
+  const [filterCareDifficulty, setFilterCareDifficulty] = useState('all')
+  const [filterHoneyVolume, setFilterHoneyVolume] = useState('all')
   const [viewMode, setViewMode] = useState('table')
   const [feedback, setFeedback] = useState(null)
 
@@ -107,6 +118,11 @@ const ProdukList = () => {
     }
   }, [products])
 
+  const selectedFilterCategoryType = useMemo(() => {
+    if (filterCategory === 'all' || filterCategory === 'uncategorized') return null
+    return resolveProductCategoryType(categoryMap[filterCategory])
+  }, [filterCategory, categoryMap])
+
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase()
     return products.filter((prod) => {
@@ -114,7 +130,9 @@ const ProdukList = () => {
         !q ||
         prod.name.toLowerCase().includes(q) ||
         (prod.shortDescription || '').toLowerCase().includes(q) ||
-        (prod.slug || '').toLowerCase().includes(q)
+        (prod.slug || '').toLowerCase().includes(q) ||
+        (prod.orchidAttribute?.localName || '').toLowerCase().includes(q) ||
+        (prod.honeyAttribute?.nectarSource || '').toLowerCase().includes(q)
 
       const matchesCategory =
         filterCategory === 'all' ||
@@ -124,9 +142,42 @@ const ProdukList = () => {
 
       const matchesStatus = filterStatus === 'all' || prod.status === filterStatus
 
-      return matchesSearch && matchesCategory && matchesStatus
+      let matchesAttr = true
+      if (selectedFilterCategoryType === 'anggrek') {
+        const oa = prod.orchidAttribute
+        if (filterFlowerColor !== 'all' && oa?.flowerColor !== filterFlowerColor) {
+          matchesAttr = false
+        }
+        if (filterGrowthStage !== 'all' && oa?.growthStage !== filterGrowthStage) {
+          matchesAttr = false
+        }
+        if (filterCareDifficulty !== 'all' && oa?.careDifficulty !== filterCareDifficulty) {
+          matchesAttr = false
+        }
+      } else if (selectedFilterCategoryType === 'madu_lanceng') {
+        const ha = prod.honeyAttribute
+        if (
+          filterHoneyVolume !== 'all' &&
+          Number(ha?.packageVolumeMl) !== Number(filterHoneyVolume)
+        ) {
+          matchesAttr = false
+        }
+      }
+
+      return matchesSearch && matchesCategory && matchesStatus && matchesAttr
     })
-  }, [products, search, filterCategory, filterStatus, categoryMap])
+  }, [
+    products,
+    search,
+    filterCategory,
+    filterStatus,
+    categoryMap,
+    selectedFilterCategoryType,
+    filterFlowerColor,
+    filterGrowthStage,
+    filterCareDifficulty,
+    filterHoneyVolume,
+  ])
 
   const handleToggleStatus = async (id) => {
     try {
@@ -183,6 +234,25 @@ const ProdukList = () => {
         {cat.name}
       </CBadge>
     )
+  }
+
+  const getProductKeySummary = (prod) => {
+    if (prod.orchidAttribute) {
+      const color =
+        ATTRIBUTE_LABELS.flowerColor[prod.orchidAttribute.flowerColor] ||
+        prod.orchidAttribute.flowerColor
+      const stage =
+        ATTRIBUTE_LABELS.growthStage[prod.orchidAttribute.growthStage] ||
+        prod.orchidAttribute.growthStage
+      const diff =
+        ATTRIBUTE_LABELS.careDifficulty[prod.orchidAttribute.careDifficulty] ||
+        prod.orchidAttribute.careDifficulty
+      return `${color} • ${stage} • ${diff}`
+    }
+    if (prod.honeyAttribute) {
+      return `${prod.honeyAttribute.packageVolumeMl} ml • ${prod.honeyAttribute.nectarSource} • ${prod.honeyAttribute.beeSpecies}`
+    }
+    return prod.shortDescription || '-'
   }
 
   const getProductImage = (prod) => prod.image || createSvgPlaceholder(prod.name)
@@ -292,7 +362,13 @@ const ProdukList = () => {
                 size="sm"
                 aria-label="Filter kategori"
                 value={filterCategory}
-                onChange={(e) => setFilterCategory(e.target.value)}
+                onChange={(e) => {
+                  setFilterCategory(e.target.value)
+                  setFilterFlowerColor('all')
+                  setFilterGrowthStage('all')
+                  setFilterCareDifficulty('all')
+                  setFilterHoneyVolume('all')
+                }}
               >
                 <option value="all">Semua Kategori</option>
                 {categories.map((cat) => (
@@ -338,6 +414,72 @@ const ProdukList = () => {
               </CButtonGroup>
             </CCol>
           </CRow>
+          {selectedFilterCategoryType === 'anggrek' && (
+            <CRow className="g-2 mt-2 pt-2 border-top">
+              <CCol sm={4}>
+                <CFormSelect
+                  size="sm"
+                  aria-label="Filter warna bunga"
+                  value={filterFlowerColor}
+                  onChange={(e) => setFilterFlowerColor(e.target.value)}
+                >
+                  <option value="all">Semua Warna Bunga</option>
+                  {FLOWER_COLOR_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </CFormSelect>
+              </CCol>
+              <CCol sm={4}>
+                <CFormSelect
+                  size="sm"
+                  aria-label="Filter fase pertumbuhan"
+                  value={filterGrowthStage}
+                  onChange={(e) => setFilterGrowthStage(e.target.value)}
+                >
+                  <option value="all">Semua Fase</option>
+                  {GROWTH_STAGE_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </CFormSelect>
+              </CCol>
+              <CCol sm={4}>
+                <CFormSelect
+                  size="sm"
+                  aria-label="Filter kesulitan perawatan"
+                  value={filterCareDifficulty}
+                  onChange={(e) => setFilterCareDifficulty(e.target.value)}
+                >
+                  <option value="all">Semua Tingkat Perawatan</option>
+                  {CARE_DIFFICULTY_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </CFormSelect>
+              </CCol>
+            </CRow>
+          )}
+          {selectedFilterCategoryType === 'madu_lanceng' && (
+            <CRow className="g-2 mt-2 pt-2 border-top">
+              <CCol sm={4}>
+                <CFormSelect
+                  size="sm"
+                  aria-label="Filter volume kemasan madu"
+                  value={filterHoneyVolume}
+                  onChange={(e) => setFilterHoneyVolume(e.target.value)}
+                >
+                  <option value="all">Semua Ukuran Kemasan</option>
+                  <option value="150">150 ml</option>
+                  <option value="250">250 ml</option>
+                  <option value="500">500 ml</option>
+                </CFormSelect>
+              </CCol>
+            </CRow>
+          )}
         </CCardHeader>
 
         <CCardBody className={viewMode === 'table' ? 'p-0' : 'p-4'}>
@@ -389,7 +531,7 @@ const ProdukList = () => {
                             className="small text-body-secondary text-truncate"
                             style={{ maxWidth: '280px' }}
                           >
-                            {prod.shortDescription || '-'}
+                            {getProductKeySummary(prod)}
                           </div>
                         </div>
                       </div>

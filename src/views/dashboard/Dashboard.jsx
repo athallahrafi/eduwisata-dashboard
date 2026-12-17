@@ -20,8 +20,11 @@ import {
 import CIcon from '@coreui/icons-react'
 import {
   cilArrowRight,
+  cilCamera,
   cilCart,
+  cilColumns,
   cilCommentSquare,
+  cilHandshake,
   cilNewspaper,
   cilPen,
   cilPeople,
@@ -119,6 +122,28 @@ const Dashboard = () => {
             >
               <CIcon icon={cilText} className="me-1" />
               Ubah Teks
+            </CButton>
+            <CButton color="warning" variant="outline" size="sm" onClick={() => navigate('/mitra')}>
+              <CIcon icon={cilHandshake} className="me-1" />
+              Mitra
+            </CButton>
+            <CButton
+              color="danger"
+              variant="outline"
+              size="sm"
+              onClick={() => navigate('/instagram')}
+            >
+              <CIcon icon={cilCamera} className="me-1" />
+              Instagram
+            </CButton>
+            <CButton
+              color="secondary"
+              variant="outline"
+              size="sm"
+              onClick={() => navigate('/footer')}
+            >
+              <CIcon icon={cilColumns} className="me-1" />
+              Footer
             </CButton>
           </div>
         </CCol>
