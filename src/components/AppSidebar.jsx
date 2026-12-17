@@ -19,8 +19,9 @@
  * )
  */
 
-import React from 'react'
+import React, { useMemo } from 'react'
 import { useSelector, useDispatch } from 'react-redux'
+import { useAuth } from '../context/AuthContext'
 
 import {
   CCloseButton,
@@ -55,10 +56,27 @@ import navigation from '../_nav'
  *
  * @returns {React.ReactElement} Sidebar with navigation
  */
+const filterNavByRole = (items, role) => {
+  return items
+    .filter((item) => !item.roles || (role && item.roles.includes(role)))
+    .map((item) => {
+      const { roles: _roles, items: subItems, ...cleanItem } = item
+      if (Array.isArray(subItems)) {
+        return {
+          ...cleanItem,
+          items: filterNavByRole(subItems, role),
+        }
+      }
+      return cleanItem
+    })
+}
+
 const AppSidebar = () => {
   const dispatch = useDispatch()
+  const { user } = useAuth()
   const unfoldable = useSelector((state) => state.sidebarUnfoldable)
   const sidebarShow = useSelector((state) => state.sidebarShow)
+  const visibleNav = useMemo(() => filterNavByRole(navigation, user?.role), [user?.role])
 
   return (
     <CSidebar
@@ -93,7 +111,7 @@ const AppSidebar = () => {
           onClick={() => dispatch({ type: 'set', sidebarShow: false })}
         />
       </CSidebarHeader>
-      <AppSidebarNav items={navigation} />
+      <AppSidebarNav items={visibleNav} />
       <CSidebarFooter className="border-top d-none d-lg-flex">
         <CSidebarToggler
           onClick={() => dispatch({ type: 'set', sidebarUnfoldable: !unfoldable })}

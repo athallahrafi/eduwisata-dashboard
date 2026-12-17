@@ -80,6 +80,7 @@ const _nav = [
     component: CNavItem,
     name: 'Testimoni',
     to: '/testimoni',
+    roles: ['ADMIN'],
     icon: <CIcon icon={cilCommentSquare} customClassName="nav-icon" />,
   },
   {
@@ -104,18 +105,21 @@ const _nav = [
     component: CNavItem,
     name: 'Mitra',
     to: '/mitra',
+    roles: ['ADMIN'],
     icon: <CIcon icon={cilHandshake} customClassName="nav-icon" />,
   },
   {
     component: CNavItem,
     name: 'Instagram',
     to: '/instagram',
+    roles: ['ADMIN'],
     icon: <CIcon icon={cilCamera} customClassName="nav-icon" />,
   },
   {
     component: CNavItem,
     name: 'Footer',
     to: '/footer',
+    roles: ['ADMIN'],
     icon: <CIcon icon={cilColumns} customClassName="nav-icon" />,
   },
   {

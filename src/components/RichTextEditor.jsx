@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import DOMPurify from 'dompurify'
 import PropTypes from 'prop-types'
 import { CButton, CButtonGroup, CFormInput, CFormTextarea, CInputGroup } from '@coreui/react'
 import CIcon from '@coreui/icons-react'
@@ -29,11 +30,17 @@ const RichTextEditor = ({ value, onChange, placeholder }) => {
   const [linkUrl, setLinkUrl] = useState('')
   const [imageError, setImageError] = useState('')
 
+  const sanitizeHtml = (raw = '') =>
+    DOMPurify.sanitize(raw, {
+      FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form'],
+    })
+
   // Sync editor DOM when switching to visual mode or loading new content externally
   useEffect(() => {
     if (mode === 'visual' && editorRef.current) {
-      if (editorRef.current.innerHTML !== (value || '')) {
-        editorRef.current.innerHTML = value || ''
+      const clean = sanitizeHtml(value || '')
+      if (editorRef.current.innerHTML !== clean) {
+        editorRef.current.innerHTML = clean
       }
     }
   }, [value, mode])
@@ -91,17 +98,21 @@ const RichTextEditor = ({ value, onChange, placeholder }) => {
       const uploaded = await uploadApi.image(file)
       const imageUrl = uploaded.url
       setImageError('')
+      const safeAlt = String(file.name || 'Gambar')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+      const imgTag = sanitizeHtml(
+        `<img src="${imageUrl}" alt="${safeAlt}" style="max-width:100%;height:auto;border-radius:6px;margin:8px 0;" />`,
+      )
       if (mode === 'visual') {
         editorRef.current?.focus()
         restoreSelection()
-        document.execCommand(
-          'insertHTML',
-          false,
-          `<img src="${imageUrl}" alt="${file.name}" style="max-width:100%;height:auto;border-radius:6px;margin:8px 0;" />`,
-        )
+        document.execCommand('insertHTML', false, imgTag)
         emitVisualChange()
       } else {
-        onChange(`${value || ''}\n<img src="${imageUrl}" alt="${file.name}" />`)
+        onChange(`${value || ''}\n${imgTag}`)
       }
     } catch (err) {
       setImageError(formatApiErrorMessage(err, 'Gagal mengunggah gambar.'))

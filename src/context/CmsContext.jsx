@@ -23,7 +23,8 @@ import { formatApiErrorMessage } from '../services/apiClient'
 const CmsContext = createContext(null)
 
 export const CmsProvider = ({ children }) => {
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, user } = useAuth()
+  const isAdmin = user?.role === 'ADMIN'
 
   const [categories, setCategories] = useState([])
   const [products, setProducts] = useState([])
@@ -79,6 +80,126 @@ export const CmsProvider = ({ children }) => {
     }
   }, [isAuthenticated])
 
+  const fetchBootstrapData = useCallback(async () => {
+    const [
+      catData,
+      prodData,
+      artData,
+      testimonialData,
+      testimonialSettingData,
+      pageTextData,
+      appearanceData,
+      partnerData,
+      instagramData,
+      footerSocialData,
+      userData,
+      notifData,
+      msgData,
+    ] = await Promise.all([
+      categoryApi.list({ limit: 100 }),
+      productApi.list({ limit: 100 }),
+      articleApi.list({ limit: 100 }),
+      isAdmin ? testimonialApi.list({ limit: 100 }).catch(() => null) : Promise.resolve(null),
+      isAdmin ? testimonialApi.getSettings().catch(() => null) : Promise.resolve(null),
+      pageTextApi.get().catch(() => null),
+      appearanceApi.get().catch(() => null),
+      isAdmin ? partnerApi.list().catch(() => null) : Promise.resolve(null),
+      isAdmin ? instagramApi.getStatus().catch(() => null) : Promise.resolve(null),
+      isAdmin ? footerSocialApi.get().catch(() => null) : Promise.resolve(null),
+      userApi.list().catch(() => null),
+      notificationApi.list({ limit: 30 }).catch(() => null),
+      messageApi.list({ box: 'inbox', limit: 30 }).catch(() => null),
+    ])
+
+    return {
+      catData,
+      prodData,
+      artData,
+      testimonialData,
+      testimonialSettingData,
+      pageTextData,
+      appearanceData,
+      partnerData,
+      instagramData,
+      footerSocialData,
+      userData,
+      notifData,
+      msgData,
+    }
+  }, [isAdmin])
+
+  const applyBootstrapData = useCallback(
+    ({
+      catData,
+      prodData,
+      artData,
+      testimonialData,
+      testimonialSettingData,
+      pageTextData,
+      appearanceData,
+      partnerData,
+      instagramData,
+      footerSocialData,
+      userData,
+      notifData,
+      msgData,
+    }) => {
+      setCategories(catData?.items || [])
+      setProducts(prodData?.items || [])
+      setArticles(artData?.items || [])
+      if (testimonialData) {
+        setTestimonials(testimonialData.items || [])
+      } else if (!isAdmin) {
+        setTestimonials([])
+      }
+      if (testimonialSettingData && typeof testimonialSettingData.visible === 'boolean') {
+        setTestimonialsVisible(testimonialSettingData.visible)
+      }
+      if (pageTextData?.texts) {
+        setPageTexts(pageTextData.texts)
+      }
+      if (appearanceData?.carousel) {
+        setCarouselSlides(appearanceData.carousel)
+      }
+      if (appearanceData?.covers) {
+        setPageCovers(appearanceData.covers)
+      }
+      if (partnerData?.items) {
+        setPartners(partnerData.items)
+      } else if (!isAdmin) {
+        setPartners([])
+      }
+      if (instagramData) {
+        setInstagramStatus(instagramData)
+      } else if (!isAdmin) {
+        setInstagramStatus(null)
+      }
+      if (footerSocialData?.items) {
+        setFooterSocials(footerSocialData.items)
+      } else if (!isAdmin) {
+        setFooterSocials([])
+      }
+      if (footerSocialData?.config) {
+        setFooterConfig(footerSocialData.config)
+      } else if (!isAdmin) {
+        setFooterConfig(null)
+      }
+      if (userData) {
+        setUsers(userData.items || [])
+        setOnlineUsersCount(userData.onlineCount || 0)
+      }
+      if (notifData) {
+        setNotifications(notifData.items || [])
+        setUnreadNotifications(notifData.unreadCount || 0)
+      }
+      if (msgData) {
+        setInboxMessages(msgData.items || [])
+        setUnreadMessages(msgData.unreadCount || 0)
+      }
+    },
+    [isAdmin],
+  )
+
   const refreshAll = useCallback(async () => {
     if (!isAuthenticated) {
       setCategories([])
@@ -104,83 +225,14 @@ export const CmsProvider = ({ children }) => {
     setLoading(true)
     setError('')
     try {
-      const [
-        catData,
-        prodData,
-        artData,
-        testimonialData,
-        testimonialSettingData,
-        pageTextData,
-        appearanceData,
-        partnerData,
-        instagramData,
-        footerSocialData,
-        userData,
-        notifData,
-        msgData,
-      ] = await Promise.all([
-        categoryApi.list({ limit: 100 }),
-        productApi.list({ limit: 100 }),
-        articleApi.list({ limit: 100 }),
-        testimonialApi.list({ limit: 100 }).catch(() => null),
-        testimonialApi.getSettings().catch(() => null),
-        pageTextApi.get().catch(() => null),
-        appearanceApi.get().catch(() => null),
-        partnerApi.list().catch(() => null),
-        instagramApi.getStatus().catch(() => null),
-        footerSocialApi.get().catch(() => null),
-        userApi.list().catch(() => null),
-        notificationApi.list({ limit: 30 }).catch(() => null),
-        messageApi.list({ box: 'inbox', limit: 30 }).catch(() => null),
-      ])
-      setCategories(catData?.items || [])
-      setProducts(prodData?.items || [])
-      setArticles(artData?.items || [])
-      if (testimonialData) {
-        setTestimonials(testimonialData.items || [])
-      }
-      if (testimonialSettingData && typeof testimonialSettingData.visible === 'boolean') {
-        setTestimonialsVisible(testimonialSettingData.visible)
-      }
-      if (pageTextData?.texts) {
-        setPageTexts(pageTextData.texts)
-      }
-      if (appearanceData?.carousel) {
-        setCarouselSlides(appearanceData.carousel)
-      }
-      if (appearanceData?.covers) {
-        setPageCovers(appearanceData.covers)
-      }
-      if (partnerData?.items) {
-        setPartners(partnerData.items)
-      }
-      if (instagramData) {
-        setInstagramStatus(instagramData)
-      }
-      if (footerSocialData?.items) {
-        setFooterSocials(footerSocialData.items)
-      }
-      if (footerSocialData?.config) {
-        setFooterConfig(footerSocialData.config)
-      }
-      if (userData) {
-        setUsers(userData.items || [])
-        setOnlineUsersCount(userData.onlineCount || 0)
-      }
-      if (notifData) {
-        setNotifications(notifData.items || [])
-        setUnreadNotifications(notifData.unreadCount || 0)
-      }
-      if (msgData) {
-        setInboxMessages(msgData.items || [])
-        setUnreadMessages(msgData.unreadCount || 0)
-      }
+      const data = await fetchBootstrapData()
+      applyBootstrapData(data)
     } catch (err) {
       setError(formatApiErrorMessage(err, 'Gagal memuat data CMS dari server.'))
     } finally {
       setLoading(false)
     }
-  }, [isAuthenticated])
+  }, [isAuthenticated, fetchBootstrapData, applyBootstrapData])
 
   useEffect(() => {
     let active = true
@@ -190,83 +242,12 @@ export const CmsProvider = ({ children }) => {
       }
     }
 
-    Promise.all([
-      categoryApi.list({ limit: 100 }),
-      productApi.list({ limit: 100 }),
-      articleApi.list({ limit: 100 }),
-      testimonialApi.list({ limit: 100 }).catch(() => null),
-      testimonialApi.getSettings().catch(() => null),
-      pageTextApi.get().catch(() => null),
-      appearanceApi.get().catch(() => null),
-      partnerApi.list().catch(() => null),
-      instagramApi.getStatus().catch(() => null),
-      footerSocialApi.get().catch(() => null),
-      userApi.list().catch(() => null),
-      notificationApi.list({ limit: 30 }).catch(() => null),
-      messageApi.list({ box: 'inbox', limit: 30 }).catch(() => null),
-    ])
-      .then(
-        ([
-          catData,
-          prodData,
-          artData,
-          testimonialData,
-          testimonialSettingData,
-          pageTextData,
-          appearanceData,
-          partnerData,
-          instagramData,
-          footerSocialData,
-          userData,
-          notifData,
-          msgData,
-        ]) => {
-          if (!active) return
-          setCategories(catData?.items || [])
-          setProducts(prodData?.items || [])
-          setArticles(artData?.items || [])
-          if (testimonialData) {
-            setTestimonials(testimonialData.items || [])
-          }
-          if (testimonialSettingData && typeof testimonialSettingData.visible === 'boolean') {
-            setTestimonialsVisible(testimonialSettingData.visible)
-          }
-          if (pageTextData?.texts) {
-            setPageTexts(pageTextData.texts)
-          }
-          if (appearanceData?.carousel) {
-            setCarouselSlides(appearanceData.carousel)
-          }
-          if (appearanceData?.covers) {
-            setPageCovers(appearanceData.covers)
-          }
-          if (partnerData?.items) {
-            setPartners(partnerData.items)
-          }
-          if (instagramData) {
-            setInstagramStatus(instagramData)
-          }
-          if (footerSocialData?.items) {
-            setFooterSocials(footerSocialData.items)
-          }
-          if (footerSocialData?.config) {
-            setFooterConfig(footerSocialData.config)
-          }
-          if (userData) {
-            setUsers(userData.items || [])
-            setOnlineUsersCount(userData.onlineCount || 0)
-          }
-          if (notifData) {
-            setNotifications(notifData.items || [])
-            setUnreadNotifications(notifData.unreadCount || 0)
-          }
-          if (msgData) {
-            setInboxMessages(msgData.items || [])
-            setUnreadMessages(msgData.unreadCount || 0)
-          }
-          setError('')
-        },
-      )
+    fetchBootstrapData()
+      .then((data) => {
+        if (!active) return
+        applyBootstrapData(data)
+        setError('')
+      })
       .catch((err) => {
         if (!active) return
         setError(formatApiErrorMessage(err, 'Gagal memuat data CMS dari server.'))
@@ -282,7 +263,14 @@ export const CmsProvider = ({ children }) => {
       active = false
       clearInterval(pollTimer)
     }
-  }, [isAuthenticated, refreshNotifications, refreshMessages, refreshUsers])
+  }, [
+    isAuthenticated,
+    fetchBootstrapData,
+    applyBootstrapData,
+    refreshNotifications,
+    refreshMessages,
+    refreshUsers,
+  ])
 
   // --- Notifications ---
   const markNotificationRead = useCallback(async (id) => {

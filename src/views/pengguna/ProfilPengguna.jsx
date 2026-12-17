@@ -21,6 +21,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useCms } from '../../context/CmsContext'
 import { formatApiErrorMessage } from '../../services/apiClient'
 import { formatDateTime } from '../../utils/cmsHelpers'
+import { PASSWORD_HINT_TEXT, validateStrongPassword } from '../../utils/passwordValidation'
 
 const ProfilPengguna = () => {
   const { user, isLoading, updateProfile, changePassword } = useAuth()
@@ -65,7 +66,10 @@ const ProfilPenggunaInner = ({
     name: user?.name || '',
     email: user?.email || '',
     avatar: user?.avatar || '',
+    currentPassword: '',
   }))
+  const isEmailChanged =
+    profileForm.email.trim().toLowerCase() !== (user?.email || '').trim().toLowerCase()
   const [profileFeedback, setProfileFeedback] = useState(null)
   const [uploadingAvatar, setUploadingAvatar] = useState(false)
   const [savingProfile, setSavingProfile] = useState(false)
@@ -132,19 +136,31 @@ const ProfilPenggunaInner = ({
       setProfileFeedback({ color: 'danger', text: 'Alamat email wajib diisi.' })
       return
     }
+    if (isEmailChanged && !profileForm.currentPassword) {
+      setProfileFeedback({
+        color: 'danger',
+        text: 'Masukkan password saat ini untuk memverifikasi perubahan email.',
+      })
+      return
+    }
 
     setSavingProfile(true)
     setProfileFeedback(null)
     try {
-      const updated = await updateProfile({
+      const payload = {
         name: profileForm.name.trim(),
         email: profileForm.email.trim(),
         avatar: profileForm.avatar?.trim() || null,
-      })
+      }
+      if (isEmailChanged) {
+        payload.currentPassword = profileForm.currentPassword
+      }
+      const updated = await updateProfile(payload)
       setProfileForm({
         name: updated.name || '',
         email: updated.email || '',
         avatar: updated.avatar || '',
+        currentPassword: '',
       })
       await refreshUsers()
       setProfileFeedback({ color: 'success', text: 'Informasi profil berhasil diperbarui.' })
@@ -164,8 +180,9 @@ const ProfilPenggunaInner = ({
       setPasswordFeedback({ color: 'danger', text: 'Password saat ini wajib diisi.' })
       return
     }
-    if (passwordForm.newPassword.length < 6) {
-      setPasswordFeedback({ color: 'danger', text: 'Password baru minimal 6 karakter.' })
+    const pwErr = validateStrongPassword(passwordForm.newPassword)
+    if (pwErr) {
+      setPasswordFeedback({ color: 'danger', text: pwErr })
       return
     }
     if (passwordForm.newPassword !== passwordForm.confirmPassword) {
@@ -337,6 +354,24 @@ const ProfilPenggunaInner = ({
                       }
                     />
                   </CCol>
+                  {isEmailChanged && (
+                    <CCol xs={12}>
+                      <CFormLabel htmlFor="prof-email-cur-pass">
+                        Password Saat Ini (Verifikasi Perubahan Email){' '}
+                        <span className="text-danger">*</span>
+                      </CFormLabel>
+                      <CFormInput
+                        id="prof-email-cur-pass"
+                        type="password"
+                        placeholder="Masukkan password saat ini"
+                        value={profileForm.currentPassword}
+                        onChange={(e) =>
+                          setProfileForm((prev) => ({ ...prev, currentPassword: e.target.value }))
+                        }
+                        required
+                      />
+                    </CCol>
+                  )}
                   <CCol xs={12} className="text-end">
                     <CButton
                       color="primary"
@@ -396,13 +431,14 @@ const ProfilPenggunaInner = ({
                       id="prof-new-pass"
                       type="password"
                       maxLength={100}
-                      placeholder="Minimal 6 karakter"
+                      placeholder="Minimal 10 karakter"
                       value={passwordForm.newPassword}
                       onChange={(e) =>
                         setPasswordForm((prev) => ({ ...prev, newPassword: e.target.value }))
                       }
                       required
                     />
+                    <div className="form-text">{PASSWORD_HINT_TEXT}</div>
                   </CCol>
                   <CCol md={4}>
                     <CFormLabel htmlFor="prof-conf-pass">Konfirmasi Password</CFormLabel>

@@ -76,14 +76,6 @@ export const AuthProvider = ({ children }) => {
     return session
   }, [])
 
-  const register = useCallback(async (name, email, password) => {
-    const session = await authApi.register({ name, email, password })
-    setStoredToken(session.accessToken)
-    setToken(session.accessToken)
-    setUser(session.user)
-    return session
-  }, [])
-
   const refreshUser = useCallback(async () => {
     if (!getStoredToken()) return null
     const profile = await authApi.me()
@@ -98,7 +90,12 @@ export const AuthProvider = ({ children }) => {
   }, [])
 
   const changePassword = useCallback(async (payload) => {
-    return authApi.changePassword(payload)
+    const result = await authApi.changePassword(payload)
+    if (result?.accessToken) {
+      setStoredToken(result.accessToken)
+      setToken(result.accessToken)
+    }
+    return result
   }, [])
 
   const value = useMemo(
@@ -108,13 +105,12 @@ export const AuthProvider = ({ children }) => {
       isAuthenticated: Boolean(token && user),
       isLoading,
       login,
-      register,
       logout,
       refreshUser,
       updateProfile,
       changePassword,
     }),
-    [token, user, isLoading, login, register, logout, refreshUser, updateProfile, changePassword],
+    [token, user, isLoading, login, logout, refreshUser, updateProfile, changePassword],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

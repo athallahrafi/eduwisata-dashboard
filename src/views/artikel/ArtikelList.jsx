@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react'
+import DOMPurify from 'dompurify'
 import { useNavigate } from 'react-router-dom'
 import {
   CAlert,
@@ -520,7 +521,9 @@ const ArtikelList = () => {
             <div
               className="cms-article-preview"
               dangerouslySetInnerHTML={{
-                __html: previewArticle.content || '<p>Belum ada isi.</p>',
+                __html: DOMPurify.sanitize(previewArticle.content || '<p>Belum ada isi.</p>', {
+                  FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form'],
+                }),
               }}
             />
             {previewArticle.tags?.length > 0 && (

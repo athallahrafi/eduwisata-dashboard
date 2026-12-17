@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import DOMPurify from 'dompurify'
 import { useNavigate, useParams } from 'react-router-dom'
 import PropTypes from 'prop-types'
 import {
@@ -526,8 +527,10 @@ const ArtikelEditorInner = ({
           <div
             className="cms-article-preview"
             dangerouslySetInnerHTML={{
-              __html:
+              __html: DOMPurify.sanitize(
                 formData.content || '<p class="text-body-secondary">Belum ada isi artikel.</p>',
+                { FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form'] },
+              ),
             }}
           />
         </CModalBody>

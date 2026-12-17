@@ -39,6 +39,7 @@ import {
   cilReload,
   cilSearch,
   cilTrash,
+  cilUserPlus,
 } from '@coreui/icons'
 import defaultAvatar from '../../assets/images/eduwisata.png'
 import { useAuth } from '../../context/AuthContext'
@@ -46,6 +47,7 @@ import { useCms } from '../../context/CmsContext'
 import { userApi } from '../../services/cmsApi'
 import { formatApiErrorMessage } from '../../services/apiClient'
 import { formatDateTime } from '../../utils/cmsHelpers'
+import { PASSWORD_HINT_TEXT, validateStrongPassword } from '../../utils/passwordValidation'
 
 const DaftarPengguna = () => {
   const { user: currentUser } = useAuth()
@@ -58,6 +60,16 @@ const DaftarPengguna = () => {
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(false)
   const [feedback, setFeedback] = useState(null)
+
+  const [createOpen, setCreateOpen] = useState(false)
+  const [createForm, setCreateForm] = useState({
+    name: '',
+    email: '',
+    password: '',
+    role: 'EDITOR',
+    isActive: true,
+  })
+  const [savingCreate, setSavingCreate] = useState(false)
 
   const [editTarget, setEditTarget] = useState(null)
   const [editForm, setEditForm] = useState({ name: '', role: 'EDITOR', isActive: true })
@@ -129,6 +141,51 @@ const DaftarPengguna = () => {
     )
   }, [users, search])
 
+  const openCreateModal = () => {
+    setCreateForm({
+      name: '',
+      email: '',
+      password: '',
+      role: 'EDITOR',
+      isActive: true,
+    })
+    setCreateOpen(true)
+  }
+
+  const handleCreateUser = async (e) => {
+    e.preventDefault()
+    if (!isAdmin) return
+    const pwErr = validateStrongPassword(createForm.password)
+    if (pwErr) {
+      setFeedback({ color: 'danger', text: pwErr })
+      return
+    }
+    setSavingCreate(true)
+    setFeedback(null)
+    try {
+      const created = await userApi.create({
+        name: createForm.name.trim(),
+        email: createForm.email.trim(),
+        password: createForm.password,
+        role: createForm.role,
+        isActive: createForm.isActive,
+      })
+      await loadUsers()
+      setFeedback({
+        color: 'success',
+        text: `Pengguna "${created.name}" (${created.role}) berhasil ditambahkan.`,
+      })
+      setCreateOpen(false)
+    } catch (err) {
+      setFeedback({
+        color: 'danger',
+        text: formatApiErrorMessage(err, 'Gagal menambahkan pengguna baru.'),
+      })
+    } finally {
+      setSavingCreate(false)
+    }
+  }
+
   const openEditModal = (target) => {
     setEditTarget(target)
     setEditForm({
@@ -164,8 +221,9 @@ const DaftarPengguna = () => {
   const handleConfirmResetPassword = async (e) => {
     e.preventDefault()
     if (!resetTarget) return
-    if (newPassword.length < 6) {
-      setFeedback({ color: 'danger', text: 'Password baru minimal 6 karakter.' })
+    const pwErr = validateStrongPassword(newPassword)
+    if (pwErr) {
+      setFeedback({ color: 'danger', text: pwErr })
       return
     }
     setSavingReset(true)
@@ -220,11 +278,17 @@ const DaftarPengguna = () => {
             Pantau pengguna terdaftar, role akses, status login aktif, dan waktu terakhir aktif.
           </p>
         </CCol>
-        <CCol xs={12} md={4} className="text-md-end">
+        <CCol xs={12} md={4} className="text-md-end d-flex justify-content-md-end gap-2">
           <CButton color="secondary" variant="outline" onClick={loadUsers} disabled={loading}>
             <CIcon icon={cilReload} className="me-1" />
             Muat Ulang
           </CButton>
+          {isAdmin && (
+            <CButton color="primary" onClick={openCreateModal}>
+              <CIcon icon={cilUserPlus} className="me-1" />
+              Tambah Pengguna
+            </CButton>
+          )}
         </CCol>
       </CRow>
 
@@ -292,8 +356,8 @@ const DaftarPengguna = () => {
             </CCol>
             <CCol md={7} className="text-md-end small text-body-secondary">
               {isAdmin
-                ? 'Mode Admin: Anda dapat mengubah role, mereset password, atau menghapus pengguna.'
-                : 'Hanya pengguna dengan role ADMIN yang dapat mengubah atau menghapus pengguna.'}
+                ? 'Mode Admin: Anda dapat menambah pengguna, mengubah role, mereset password, atau menghapus pengguna.'
+                : 'Mode Lihat Saja: Anda hanya dapat melihat daftar pengguna. Pengelolaan pengguna khusus ADMIN.'}
             </CCol>
           </CRow>
         </CCardHeader>
@@ -437,6 +501,83 @@ const DaftarPengguna = () => {
         </CCardBody>
       </CCard>
 
+      {/* Modal Tambah Pengguna (Khusus ADMIN) */}
+      <CModal visible={createOpen} onClose={() => !savingCreate && setCreateOpen(false)}>
+        <CModalHeader>
+          <CModalTitle>Tambah Pengguna Baru</CModalTitle>
+        </CModalHeader>
+        <CForm onSubmit={handleCreateUser}>
+          <CModalBody>
+            <div className="mb-3">
+              <CFormLabel htmlFor="create-user-name">Nama Lengkap</CFormLabel>
+              <CFormInput
+                id="create-user-name"
+                maxLength={120}
+                placeholder="Nama pengguna"
+                value={createForm.name}
+                onChange={(e) => setCreateForm((prev) => ({ ...prev, name: e.target.value }))}
+                required
+              />
+            </div>
+            <div className="mb-3">
+              <CFormLabel htmlFor="create-user-email">Alamat Email</CFormLabel>
+              <CFormInput
+                id="create-user-email"
+                type="email"
+                maxLength={191}
+                placeholder="pengguna@eduwisata.id"
+                value={createForm.email}
+                onChange={(e) => setCreateForm((prev) => ({ ...prev, email: e.target.value }))}
+                required
+              />
+            </div>
+            <div className="mb-3">
+              <CFormLabel htmlFor="create-user-password">Password Awal</CFormLabel>
+              <CFormInput
+                id="create-user-password"
+                type="password"
+                maxLength={100}
+                placeholder="Minimal 10 karakter"
+                value={createForm.password}
+                onChange={(e) => setCreateForm((prev) => ({ ...prev, password: e.target.value }))}
+                required
+              />
+              <div className="form-text">{PASSWORD_HINT_TEXT}</div>
+            </div>
+            <div className="mb-3">
+              <CFormLabel htmlFor="create-user-role">Role Pengguna</CFormLabel>
+              <CFormSelect
+                id="create-user-role"
+                value={createForm.role}
+                onChange={(e) => setCreateForm((prev) => ({ ...prev, role: e.target.value }))}
+              >
+                <option value="EDITOR">EDITOR</option>
+                <option value="ADMIN">ADMIN</option>
+              </CFormSelect>
+            </div>
+            <CFormSwitch
+              id="create-user-active"
+              label="Akun Langsung Aktif"
+              checked={createForm.isActive}
+              onChange={(e) => setCreateForm((prev) => ({ ...prev, isActive: e.target.checked }))}
+            />
+          </CModalBody>
+          <CModalFooter>
+            <CButton
+              color="secondary"
+              variant="ghost"
+              disabled={savingCreate}
+              onClick={() => setCreateOpen(false)}
+            >
+              Batal
+            </CButton>
+            <CButton color="primary" type="submit" disabled={savingCreate}>
+              {savingCreate ? 'Menyimpan...' : 'Buat Akun'}
+            </CButton>
+          </CModalFooter>
+        </CForm>
+      </CModal>
+
       {/* Modal Edit Pengguna / Role */}
       <CModal visible={Boolean(editTarget)} onClose={() => !savingEdit && setEditTarget(null)}>
         <CModalHeader>
@@ -508,11 +649,12 @@ const DaftarPengguna = () => {
               id="admin-reset-pass"
               type="password"
               maxLength={100}
-              placeholder="Minimal 6 karakter"
+              placeholder="Minimal 10 karakter"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               required
             />
+            <div className="form-text">{PASSWORD_HINT_TEXT}</div>
           </CModalBody>
           <CModalFooter>
             <CButton

@@ -205,6 +205,7 @@ const AppHeader = () => {
     if (!notif.isRead) {
       await markNotificationRead(notif.id).catch(() => {})
     }
+    const isAdmin = currentUser?.role === 'ADMIN'
     if (notif.entityType === 'ARTICLE') {
       navigate('/artikel')
     } else if (notif.entityType === 'PRODUCT') {
@@ -212,13 +213,13 @@ const AppHeader = () => {
     } else if (notif.entityType === 'CATEGORY') {
       navigate('/kategori')
     } else if (notif.entityType === 'TESTIMONIAL') {
-      navigate('/testimoni')
+      navigate(isAdmin ? '/testimoni' : '/dashboard')
     } else if (notif.entityType === 'PARTNER') {
-      navigate('/mitra')
+      navigate(isAdmin ? '/mitra' : '/dashboard')
     } else if (notif.entityType === 'INSTAGRAM') {
-      navigate('/instagram')
+      navigate(isAdmin ? '/instagram' : '/dashboard')
     } else if (notif.entityType === 'FOOTER_SOCIAL') {
-      navigate('/footer')
+      navigate(isAdmin ? '/footer' : '/dashboard')
     } else if (notif.entityType === 'APPEARANCE') {
       navigate('/carousel')
     } else if (notif.entityType === 'PAGE_TEXT') {

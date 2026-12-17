@@ -2,7 +2,6 @@ import { apiRequest } from './apiClient'
 
 export const authApi = {
   login: (payload) => apiRequest('/auth/login', { method: 'POST', body: payload }),
-  register: (payload) => apiRequest('/auth/register', { method: 'POST', body: payload }),
   logout: () => apiRequest('/auth/logout', { method: 'POST' }),
   ping: () => apiRequest('/auth/ping', { method: 'POST' }),
   me: () => apiRequest('/auth/me'),
@@ -15,6 +14,7 @@ export const userApi = {
     const qs = new URLSearchParams(params).toString()
     return apiRequest(`/users${qs ? `?${qs}` : ''}`)
   },
+  create: (payload) => apiRequest('/users', { method: 'POST', body: payload }),
   update: (id, payload) => apiRequest(`/users/${id}`, { method: 'PUT', body: payload }),
   resetPassword: (id, newPassword) =>
     apiRequest(`/users/${id}/reset-password`, { method: 'POST', body: { newPassword } }),

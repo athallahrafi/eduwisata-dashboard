@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import {
   CAlert,
   CButton,
@@ -28,8 +28,8 @@ const Login = () => {
   const location = useLocation()
   const { isAuthenticated, isLoading, login } = useAuth()
 
-  const [email, setEmail] = useState('admin@eduwisata.id')
-  const [password, setPassword] = useState('admin123')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
@@ -94,7 +94,7 @@ const Login = () => {
                       <CFormInput
                         id="email"
                         type="email"
-                        placeholder="admin@eduwisata.id"
+                        placeholder="nama@eduwisata.id"
                         autoComplete="email"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
@@ -102,12 +102,7 @@ const Login = () => {
                       />
                     </CCol>
                     <CCol xs={12}>
-                      <div className="d-flex justify-content-between">
-                        <CFormLabel htmlFor="password">Password</CFormLabel>
-                        <Link to="/authentication/reset-password" className="small">
-                          Lupa password?
-                        </Link>
-                      </div>
+                      <CFormLabel htmlFor="password">Password</CFormLabel>
                       <CInputGroup>
                         <CFormInput
                           id="password"
@@ -152,15 +147,11 @@ const Login = () => {
                     </CCol>
                   </CForm>
 
-                  <div className="border rounded p-2 bg-body-tertiary small text-body-secondary">
-                    Akun admin default (seed): <code>admin@eduwisata.id</code> /{' '}
-                    <code>admin123</code>
+                  <div className="border rounded p-2 bg-body-tertiary small text-body-secondary text-center">
+                    Akun pengelola dan lupa password hanya dikelola oleh Admin CMS terdaftar.
                   </div>
                 </CCardBody>
               </CCard>
-              <div className="text-center text-body-secondary">
-                Belum punya akun? <Link to="/authentication/register">Daftar di sini</Link>
-              </div>
             </div>
           </CCol>
         </CRow>
