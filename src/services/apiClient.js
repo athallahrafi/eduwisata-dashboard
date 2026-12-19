@@ -4,8 +4,10 @@
  * Parses Google JSON Style Guide responses ({ apiVersion, data } / { apiVersion, error }).
  */
 
-export const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, '') || 'http://localhost:5000/api/v1'
+const rawEnvApiBaseUrl =
+  typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env.VITE_API_BASE_URL : ''
+
+export const API_BASE_URL = rawEnvApiBaseUrl?.replace(/\/$/, '') || 'http://localhost:5000/api/v1'
 
 export const TOKEN_STORAGE_KEY = 'eduwisata_cms_token'
 
@@ -56,6 +58,71 @@ export const onUnauthorized = (listener) => {
   unauthorizedListener = listener
 }
 
+export const diagnoseFetchError = async (fetchError, apiBaseUrl = API_BASE_URL, deps = {}) => {
+  const nav = deps.navigator ?? (typeof navigator !== 'undefined' ? navigator : undefined)
+  const loc = deps.location ?? (typeof window !== 'undefined' ? window.location : undefined)
+  const fetchFn = deps.fetch ?? (typeof fetch === 'function' ? fetch : null)
+  const probeTimeoutMs = deps.probeTimeoutMs ?? 4000
+
+  if (fetchError?.name === 'AbortError') {
+    return {
+      code: 0,
+      status: 'ABORTED',
+      message: 'Permintaan ke server dibatalkan atau melebihi batas waktu.',
+    }
+  }
+
+  if (nav && nav.onLine === false) {
+    return {
+      code: 0,
+      status: 'NETWORK_OFFLINE',
+      message:
+        'Gangguan jaringan: perangkat sedang offline. Periksa koneksi internet Anda lalu coba lagi.',
+    }
+  }
+
+  const currentOrigin = loc?.origin || ''
+  let apiOrigin = ''
+  try {
+    apiOrigin = new URL(apiBaseUrl, currentOrigin || 'http://localhost').origin
+  } catch {
+    apiOrigin = ''
+  }
+  const isCrossOrigin = Boolean(currentOrigin && apiOrigin && apiOrigin !== currentOrigin)
+
+  if (isCrossOrigin && fetchFn) {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), probeTimeoutMs)
+    try {
+      await fetchFn(`${apiOrigin}/health`, {
+        method: 'GET',
+        mode: 'no-cors',
+        cache: 'no-store',
+        signal: controller.signal,
+      })
+      return {
+        code: 0,
+        status: 'CORS_ERROR',
+        message: `Diblokir oleh kebijakan CORS browser: server API (${apiOrigin}) aktif dan dapat dijangkau, tetapi origin ${currentOrigin} tidak diizinkan oleh CORS_ORIGINS di backend.`,
+      }
+    } catch {
+      return {
+        code: 0,
+        status: 'NETWORK_ERROR',
+        message: `Gangguan jaringan: gagal menjangkau server backend (${apiOrigin}). Periksa koneksi internet Anda atau pastikan server API sedang aktif.`,
+      }
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
+  return {
+    code: 0,
+    status: 'NETWORK_ERROR',
+    message: `Gangguan jaringan: tidak dapat terhubung ke server backend${apiOrigin ? ` (${apiOrigin})` : ''}. Pastikan koneksi internet lancar dan server API berjalan.`,
+  }
+}
+
 export const apiRequest = async (
   path,
   { method = 'GET', body, headers = {}, isFormData = false } = {},
@@ -77,12 +144,9 @@ export const apiRequest = async (
       headers: requestHeaders,
       body: isFormData ? body : body !== undefined ? JSON.stringify(body) : undefined,
     })
-  } catch {
-    throw new ApiClientError({
-      code: 0,
-      status: 'UNAVAILABLE',
-      message: 'Tidak dapat terhubung ke server backend. Pastikan server API berjalan.',
-    })
+  } catch (fetchErr) {
+    const diagnosis = await diagnoseFetchError(fetchErr, API_BASE_URL)
+    throw new ApiClientError(diagnosis)
   }
 
   let json = null

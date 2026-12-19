@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { formatDate, formatRupiah, slugify, stripHtml } from '../src/utils/cmsHelpers.js'
+import { diagnoseFetchError } from '../src/services/apiClient.js'
 
 describe('eduwisata-dashboard CMS Helpers', () => {
   it('slugify converts Indonesian titles into clean URL slugs', () => {
@@ -26,5 +27,94 @@ describe('eduwisata-dashboard CMS Helpers', () => {
   it('formatDate handles invalid and valid dates', () => {
     assert.equal(formatDate(''), '-')
     assert.notEqual(formatDate('2026-02-02T10:00:00.000Z'), '-')
+  })
+})
+
+describe('apiClient diagnoseFetchError', () => {
+  it('returns ABORTED when fetchError is AbortError', async () => {
+    const abortErr = new Error('The operation was aborted')
+    abortErr.name = 'AbortError'
+    const result = await diagnoseFetchError(
+      abortErr,
+      'https://eduwisata-belik-ayu-api.onrender.com/api/v1',
+    )
+    assert.equal(result.code, 0)
+    assert.equal(result.status, 'ABORTED')
+  })
+
+  it('returns NETWORK_OFFLINE without probing when navigator.onLine is false', async () => {
+    let probed = false
+    const result = await diagnoseFetchError(
+      new TypeError('Failed to fetch'),
+      'https://eduwisata-belik-ayu-api.onrender.com/api/v1',
+      {
+        navigator: { onLine: false },
+        location: { origin: 'https://eduwisata-dashboard.vercel.app' },
+        fetch: async () => {
+          probed = true
+          return {}
+        },
+      },
+    )
+    assert.equal(result.status, 'NETWORK_OFFLINE')
+    assert.equal(probed, false)
+  })
+
+  it('returns CORS_ERROR when cross-origin no-cors probe to /health resolves', async () => {
+    let probedUrl = ''
+    let probedOptions = null
+    const result = await diagnoseFetchError(
+      new TypeError('Failed to fetch'),
+      'https://eduwisata-belik-ayu-api.onrender.com/api/v1',
+      {
+        navigator: { onLine: true },
+        location: { origin: 'https://eduwisata-dashboard.vercel.app' },
+        fetch: async (url, options) => {
+          probedUrl = url
+          probedOptions = options
+          return { type: 'opaque' }
+        },
+      },
+    )
+    assert.equal(probedUrl, 'https://eduwisata-belik-ayu-api.onrender.com/health')
+    assert.equal(probedOptions?.mode, 'no-cors')
+    assert.equal(result.status, 'CORS_ERROR')
+    assert.match(result.message, /CORS/)
+    assert.match(result.message, /https:\/\/eduwisata-belik-ayu-api\.onrender\.com/)
+    assert.match(result.message, /https:\/\/eduwisata-dashboard\.vercel\.app/)
+  })
+
+  it('returns NETWORK_ERROR when cross-origin no-cors probe rejects', async () => {
+    const result = await diagnoseFetchError(
+      new TypeError('Failed to fetch'),
+      'https://eduwisata-belik-ayu-api.onrender.com/api/v1',
+      {
+        navigator: { onLine: true },
+        location: { origin: 'https://eduwisata-dashboard.vercel.app' },
+        fetch: async () => {
+          throw new TypeError('Network unreachable')
+        },
+      },
+    )
+    assert.equal(result.status, 'NETWORK_ERROR')
+    assert.match(result.message, /jaringan/i)
+  })
+
+  it('returns NETWORK_ERROR without probing for same-origin requests', async () => {
+    let probed = false
+    const result = await diagnoseFetchError(
+      new TypeError('Failed to fetch'),
+      'https://eduwisata-dashboard.vercel.app/api/v1',
+      {
+        navigator: { onLine: true },
+        location: { origin: 'https://eduwisata-dashboard.vercel.app' },
+        fetch: async () => {
+          probed = true
+          return {}
+        },
+      },
+    )
+    assert.equal(result.status, 'NETWORK_ERROR')
+    assert.equal(probed, false)
   })
 })
