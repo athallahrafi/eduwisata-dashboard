@@ -19,6 +19,7 @@ import {
 import { DEFAULT_CAROUSEL_SLIDES, DEFAULT_PAGE_COVERS } from '../constants/defaultAppearance'
 import { DEFAULT_PAGE_TEXTS } from '../constants/defaultPageTexts'
 import { formatApiErrorMessage } from '../services/apiClient'
+import { buildProductApiPayload } from '../utils/productPayload'
 
 const CmsContext = createContext(null)
 
@@ -319,6 +320,7 @@ export const CmsProvider = ({ children }) => {
                   id: updated.id,
                   name: updated.name,
                   slug: updated.slug,
+                  type: updated.type,
                   color: updated.color,
                 },
               }
@@ -342,19 +344,7 @@ export const CmsProvider = ({ children }) => {
   // --- Products CRUD ---
   const addProduct = useCallback(
     async (payload) => {
-      const created = await productApi.create({
-        name: payload.name.trim(),
-        slug: payload.slug?.trim() || undefined,
-        categoryId: payload.categoryId || null,
-        price: Math.max(0, Math.trunc(Number(payload.price) || 0)),
-        unit: (payload.unit || 'paket').trim(),
-        stock: Math.max(0, Math.trunc(Number(payload.stock) || 0)),
-        status: payload.status || 'ACTIVE',
-        featured: Boolean(payload.featured),
-        image: payload.image?.trim() || null,
-        shortDescription: payload.shortDescription?.trim() || null,
-        description: payload.description?.trim() || null,
-      })
+      const created = await productApi.create(buildProductApiPayload(payload))
       setProducts((prev) => [created, ...prev])
       if (created.categoryId) {
         const catData = await categoryApi.list({ limit: 100 })
@@ -368,19 +358,10 @@ export const CmsProvider = ({ children }) => {
 
   const updateProduct = useCallback(
     async (id, payload) => {
-      const updated = await productApi.update(id, {
-        name: payload.name.trim(),
-        slug: payload.slug?.trim() || undefined,
-        categoryId: payload.categoryId || null,
-        price: Math.max(0, Math.trunc(Number(payload.price) || 0)),
-        unit: (payload.unit || 'paket').trim(),
-        stock: Math.max(0, Math.trunc(Number(payload.stock) || 0)),
-        status: payload.status,
-        featured: Boolean(payload.featured),
-        image: payload.image?.trim() || null,
-        shortDescription: payload.shortDescription?.trim() || null,
-        description: payload.description?.trim() || null,
-      })
+      const updated = await productApi.update(
+        id,
+        buildProductApiPayload(payload, { isUpdate: true }),
+      )
       setProducts((prev) => prev.map((prod) => (prod.id === id ? updated : prod)))
       const catData = await categoryApi.list({ limit: 100 })
       setCategories(catData?.items || [])

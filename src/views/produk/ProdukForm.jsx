@@ -208,7 +208,9 @@ const ProdukFormInner = ({
     }
   }
 
-  const selectedCategory = categoryMap[formData.categoryId]
+  const selectedCategory =
+    categoryMap[formData.categoryId] ||
+    (existingProduct?.categoryId === formData.categoryId ? existingProduct.category : null)
   const categoryType = resolveProductCategoryType(selectedCategory)
 
   const handleSubmit = async (e) => {
