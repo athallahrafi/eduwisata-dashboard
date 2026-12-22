@@ -4,6 +4,8 @@
  * Parses Google JSON Style Guide responses ({ apiVersion, data } / { apiVersion, error }).
  */
 
+import { extractMaintenanceInfo, isMaintenanceErrorPayload } from '../utils/maintenance.js'
+
 const rawEnvApiBaseUrl =
   typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env.VITE_API_BASE_URL : ''
 
@@ -56,6 +58,11 @@ export const formatApiErrorMessage = (err, fallback = 'Permintaan gagal diproses
 let unauthorizedListener = null
 export const onUnauthorized = (listener) => {
   unauthorizedListener = listener
+}
+
+let maintenanceListener = null
+export const onMaintenance = (listener) => {
+  maintenanceListener = listener
 }
 
 export const diagnoseFetchError = async (fetchError, apiBaseUrl = API_BASE_URL, deps = {}) => {
@@ -158,7 +165,9 @@ export const apiRequest = async (
 
   if (!response.ok || json?.error) {
     const errObj = json?.error || {}
-    if (response.status === 401 && unauthorizedListener) {
+    if (isMaintenanceErrorPayload(response.status, json) && maintenanceListener) {
+      maintenanceListener(extractMaintenanceInfo(json))
+    } else if (response.status === 401 && unauthorizedListener) {
       unauthorizedListener()
     }
     throw new ApiClientError({

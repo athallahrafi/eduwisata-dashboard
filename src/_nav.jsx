@@ -10,6 +10,7 @@
 import React from 'react'
 import CIcon from '@coreui/icons-react'
 import {
+  cilBasket,
   cilCamera,
   cilCart,
   cilColumns,
@@ -58,6 +59,12 @@ const _nav = [
     name: 'Kategori',
     to: '/kategori',
     icon: <CIcon icon={cilTags} customClassName="nav-icon" />,
+  },
+  {
+    component: CNavItem,
+    name: 'Outlet',
+    to: '/outlet',
+    icon: <CIcon icon={cilBasket} customClassName="nav-icon" />,
   },
   {
     component: CNavGroup,

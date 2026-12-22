@@ -128,6 +128,20 @@ export const partnerApi = {
   reset: () => apiRequest('/partners/reset', { method: 'POST' }),
 }
 
+export const outletApi = {
+  list: (params = {}) => {
+    const qs = new URLSearchParams(params).toString()
+    return apiRequest(`/outlets${qs ? `?${qs}` : ''}`)
+  },
+  get: (id) => apiRequest(`/outlets/${id}`),
+  create: (payload) => apiRequest('/outlets', { method: 'POST', body: payload }),
+  update: (id, payload) => apiRequest(`/outlets/${id}`, { method: 'PUT', body: payload }),
+  remove: (id) => apiRequest(`/outlets/${id}`, { method: 'DELETE' }),
+  reorder: (orderedIds) =>
+    apiRequest('/outlets/reorder', { method: 'PATCH', body: { orderedIds } }),
+  reset: () => apiRequest('/outlets/reset', { method: 'POST' }),
+}
+
 export const instagramApi = {
   getStatus: () => apiRequest('/instagram/status'),
   getOAuthUrl: () => apiRequest('/instagram/oauth-url'),
@@ -148,10 +162,11 @@ export const footerSocialApi = {
 }
 
 export const uploadApi = {
-  image: (file) => {
+  image: (file, entity = '') => {
     const formData = new FormData()
     formData.append('image', file)
-    return apiRequest('/uploads/image', {
+    const qs = entity ? `?entity=${encodeURIComponent(entity)}` : ''
+    return apiRequest(`/uploads/image${qs}`, {
       method: 'POST',
       body: formData,
       isFormData: true,

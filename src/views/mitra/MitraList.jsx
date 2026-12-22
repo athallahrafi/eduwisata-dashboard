@@ -303,7 +303,7 @@ const MitraList = () => {
       await resetPartners()
       setFeedback({
         color: 'success',
-        text: 'Daftar mitra berhasil dikembalikan ke bawaan FAANG (Meta, Amazon, Apple, Netflix, Google).',
+        text: 'Daftar mitra berhasil dikosongkan.',
       })
       setResetModalVisible(false)
     } catch (err) {
@@ -378,9 +378,10 @@ const MitraList = () => {
                   color="secondary"
                   variant="outline"
                   size="sm"
+                  disabled={orderedPartners.length === 0}
                   onClick={() => setResetModalVisible(true)}
                 >
-                  Reset FAANG Default
+                  Kosongkan Daftar
                 </CButton>
               </div>
             </CCardBody>
@@ -759,11 +760,11 @@ const MitraList = () => {
       {/* Modal Konfirmasi Reset */}
       <CModal visible={resetModalVisible} onClose={() => !resetting && setResetModalVisible(false)}>
         <CModalHeader>
-          <CModalTitle>Reset Daftar Mitra ke Default FAANG</CModalTitle>
+          <CModalTitle>Kosongkan Daftar Mitra</CModalTitle>
         </CModalHeader>
         <CModalBody>
-          Daftar mitra akan dikembalikan ke 5 perusahaan FAANG bawaan (Meta, Amazon, Apple, Netflix,
-          Google). Lanjutkan?
+          Seluruh daftar mitra saat ini akan dikosongkan dan bagian mitra di halaman kemitraan
+          publik akan disembunyikan sampai Anda menambahkan mitra baru. Lanjutkan?
         </CModalBody>
         <CModalFooter>
           <CButton
@@ -775,7 +776,7 @@ const MitraList = () => {
             Batal
           </CButton>
           <CButton color="warning" onClick={handleConfirmReset} disabled={resetting}>
-            {resetting ? 'Mereset...' : 'Ya, Reset ke Default'}
+            {resetting ? 'Mengosongkan...' : 'Ya, Kosongkan'}
           </CButton>
         </CModalFooter>
       </CModal>

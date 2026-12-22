@@ -14,13 +14,16 @@
  * @module App
  */
 
-import React, { Suspense, useEffect } from 'react'
+import React, { Suspense, useEffect, useState } from 'react'
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 
 import { CSpinner, useColorModes } from '@coreui/react'
 import { AuthProvider } from './context/AuthContext'
 import { CmsProvider } from './context/CmsContext'
+import { onMaintenance } from './services/apiClient'
+import { getEnvMaintenanceConfig } from './utils/maintenance'
+import MaintenancePage from './views/error-pages/maintenance/MaintenancePage'
 import './scss/style.scss'
 
 // Normalize direct path URLs (e.g. /testimoni) into HashRouter format (/#/testimoni)
@@ -71,6 +74,8 @@ const Page500 = React.lazy(() => import('./views/error-pages/page500/Page500'))
 const App = () => {
   const { isColorModeSet, setColorMode } = useColorModes('coreui-free-react-admin-template-theme')
   const storedTheme = useSelector((state) => state.theme)
+  const envMaintenance = getEnvMaintenanceConfig()
+  const [runtimeMaintenance, setRuntimeMaintenance] = useState(null)
 
   useEffect(() => {
     const urlParams = new URLSearchParams(window.location.href.split('?')[1])
@@ -85,6 +90,26 @@ const App = () => {
 
     setColorMode(storedTheme)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (envMaintenance.enabled) return undefined
+    onMaintenance((info) => {
+      setRuntimeMaintenance(info || { message: '', estimate: '' })
+    })
+    return () => {
+      onMaintenance(null)
+    }
+  }, [envMaintenance.enabled])
+
+  if (envMaintenance.enabled || runtimeMaintenance) {
+    return (
+      <MaintenancePage
+        message={runtimeMaintenance?.message || envMaintenance.message}
+        estimate={runtimeMaintenance?.estimate || envMaintenance.estimate}
+        isActiveMaintenance
+      />
+    )
+  }
 
   return (
     <AuthProvider>
@@ -105,6 +130,18 @@ const App = () => {
               />
               <Route exact path="/error-pages/404" name="Page 404" element={<Page404 />} />
               <Route exact path="/error-pages/500" name="Page 500" element={<Page500 />} />
+              <Route
+                exact
+                path="/maintenance"
+                name="Maintenance Page"
+                element={
+                  <MaintenancePage
+                    message={envMaintenance.message}
+                    estimate={envMaintenance.estimate}
+                    isActiveMaintenance={false}
+                  />
+                }
+              />
               <Route path="*" name="Home" element={<DefaultLayout />} />
             </Routes>
           </Suspense>

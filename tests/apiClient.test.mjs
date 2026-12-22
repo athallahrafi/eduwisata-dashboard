@@ -2,6 +2,11 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { formatDate, formatRupiah, slugify, stripHtml } from '../src/utils/cmsHelpers.js'
 import { diagnoseFetchError } from '../src/services/apiClient.js'
+import {
+  extractMaintenanceInfo,
+  isMaintenanceErrorPayload,
+  parseEnvBoolean,
+} from '../src/utils/maintenance.js'
 
 describe('eduwisata-dashboard CMS Helpers', () => {
   it('slugify converts Indonesian titles into clean URL slugs', () => {
@@ -116,5 +121,41 @@ describe('apiClient diagnoseFetchError', () => {
     )
     assert.equal(result.status, 'NETWORK_ERROR')
     assert.equal(probed, false)
+  })
+})
+
+describe('maintenance utility helpers', () => {
+  it('parseEnvBoolean handles truthy and falsy env strings case-insensitively', () => {
+    for (const val of [true, 'true', 'TRUE', '1', 'yes', ' on ']) {
+      assert.equal(parseEnvBoolean(val), true)
+    }
+    for (const val of [false, '', '   ', 'false', '0', 'no', 'off', undefined, null]) {
+      assert.equal(parseEnvBoolean(val), false)
+    }
+  })
+
+  it('isMaintenanceErrorPayload detects HTTP 503 maintenance responses accurately', () => {
+    assert.equal(isMaintenanceErrorPayload(503, null), true)
+    assert.equal(isMaintenanceErrorPayload(503, { error: { status: 'UNAVAILABLE' } }), true)
+    assert.equal(
+      isMaintenanceErrorPayload(503, { error: { errors: [{ reason: 'maintenance' }] } }),
+      true,
+    )
+    assert.equal(isMaintenanceErrorPayload(500, { error: { status: 'INTERNAL' } }), false)
+    assert.equal(isMaintenanceErrorPayload(503, { error: { status: 'OTHER' } }), false)
+  })
+
+  it('extractMaintenanceInfo extracts message and estimate from backend error JSON', () => {
+    const info = extractMaintenanceInfo({
+      error: {
+        message: 'Sedang upgrade database.',
+        errors: [{ domain: 'system', reason: 'maintenance', estimate: '20 menit' }],
+      },
+    })
+    assert.deepEqual(info, {
+      message: 'Sedang upgrade database.',
+      estimate: '20 menit',
+    })
+    assert.deepEqual(extractMaintenanceInfo(null), { message: '', estimate: '' })
   })
 })

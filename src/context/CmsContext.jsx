@@ -11,6 +11,7 @@ import {
   notificationApi,
   pageTextApi,
   partnerApi,
+  outletApi,
   productApi,
   testimonialApi,
   uploadApi,
@@ -36,6 +37,7 @@ export const CmsProvider = ({ children }) => {
   const [carouselSlides, setCarouselSlides] = useState(DEFAULT_CAROUSEL_SLIDES)
   const [pageCovers, setPageCovers] = useState(DEFAULT_PAGE_COVERS)
   const [partners, setPartners] = useState([])
+  const [outlets, setOutlets] = useState([])
   const [instagramStatus, setInstagramStatus] = useState(null)
   const [footerSocials, setFooterSocials] = useState([])
   const [footerConfig, setFooterConfig] = useState(null)
@@ -91,6 +93,7 @@ export const CmsProvider = ({ children }) => {
       pageTextData,
       appearanceData,
       partnerData,
+      outletData,
       instagramData,
       footerSocialData,
       userData,
@@ -105,6 +108,7 @@ export const CmsProvider = ({ children }) => {
       pageTextApi.get().catch(() => null),
       appearanceApi.get().catch(() => null),
       isAdmin ? partnerApi.list().catch(() => null) : Promise.resolve(null),
+      outletApi.list().catch(() => null),
       isAdmin ? instagramApi.getStatus().catch(() => null) : Promise.resolve(null),
       isAdmin ? footerSocialApi.get().catch(() => null) : Promise.resolve(null),
       userApi.list().catch(() => null),
@@ -121,6 +125,7 @@ export const CmsProvider = ({ children }) => {
       pageTextData,
       appearanceData,
       partnerData,
+      outletData,
       instagramData,
       footerSocialData,
       userData,
@@ -139,6 +144,7 @@ export const CmsProvider = ({ children }) => {
       pageTextData,
       appearanceData,
       partnerData,
+      outletData,
       instagramData,
       footerSocialData,
       userData,
@@ -169,6 +175,9 @@ export const CmsProvider = ({ children }) => {
         setPartners(partnerData.items)
       } else if (!isAdmin) {
         setPartners([])
+      }
+      if (outletData?.items) {
+        setOutlets(outletData.items)
       }
       if (instagramData) {
         setInstagramStatus(instagramData)
@@ -634,6 +643,56 @@ export const CmsProvider = ({ children }) => {
     return res
   }, [refreshNotifications])
 
+  const addOutlet = useCallback(
+    async (payload) => {
+      const created = await outletApi.create(payload)
+      setOutlets((prev) => [...prev, created])
+      refreshNotifications()
+      return created
+    },
+    [refreshNotifications],
+  )
+
+  const updateOutlet = useCallback(
+    async (id, payload) => {
+      const updated = await outletApi.update(id, payload)
+      setOutlets((prev) => prev.map((item) => (item.id === id ? updated : item)))
+      refreshNotifications()
+      return updated
+    },
+    [refreshNotifications],
+  )
+
+  const deleteOutlet = useCallback(
+    async (id) => {
+      await outletApi.remove(id)
+      setOutlets((prev) => prev.filter((item) => item.id !== id))
+      refreshNotifications()
+    },
+    [refreshNotifications],
+  )
+
+  const reorderOutlets = useCallback(
+    async (orderedIds) => {
+      const res = await outletApi.reorder(orderedIds)
+      if (res?.items) {
+        setOutlets(res.items)
+      }
+      refreshNotifications()
+      return res
+    },
+    [refreshNotifications],
+  )
+
+  const resetOutlets = useCallback(async () => {
+    const res = await outletApi.reset()
+    if (res?.items) {
+      setOutlets(res.items)
+    }
+    refreshNotifications()
+    return res
+  }, [refreshNotifications])
+
   const refreshInstagramFeed = useCallback(async () => {
     const res = await instagramApi.refreshFeed()
     setInstagramStatus(res)
@@ -697,8 +756,8 @@ export const CmsProvider = ({ children }) => {
     return res
   }, [refreshNotifications])
 
-  const uploadImage = useCallback(async (file) => {
-    return uploadApi.image(file)
+  const uploadImage = useCallback(async (file, entity = '') => {
+    return uploadApi.image(file, entity)
   }, [])
 
   const activeCategories = useMemo(
@@ -721,6 +780,7 @@ export const CmsProvider = ({ children }) => {
     () => (isAuthenticated ? partners : []),
     [isAuthenticated, partners],
   )
+  const activeOutlets = useMemo(() => (isAuthenticated ? outlets : []), [isAuthenticated, outlets])
 
   const categoryMap = useMemo(() => {
     return activeCategories.reduce((acc, cat) => {
@@ -740,6 +800,7 @@ export const CmsProvider = ({ children }) => {
       carouselSlides: isAuthenticated ? carouselSlides : DEFAULT_CAROUSEL_SLIDES,
       pageCovers: isAuthenticated ? pageCovers : DEFAULT_PAGE_COVERS,
       partners: activePartners,
+      outlets: activeOutlets,
       instagramStatus: isAuthenticated ? instagramStatus : null,
       footerSocials: isAuthenticated ? footerSocials : [],
       footerConfig: isAuthenticated ? footerConfig : null,
@@ -786,6 +847,11 @@ export const CmsProvider = ({ children }) => {
       deletePartner,
       reorderPartners,
       resetPartners,
+      addOutlet,
+      updateOutlet,
+      deleteOutlet,
+      reorderOutlets,
+      resetOutlets,
       refreshInstagramFeed,
       getInstagramOAuthUrl,
       updateInstagramSettings,
@@ -801,6 +867,7 @@ export const CmsProvider = ({ children }) => {
       activeArticles,
       activeTestimonials,
       activePartners,
+      activeOutlets,
       instagramStatus,
       footerSocials,
       footerConfig,
@@ -851,6 +918,11 @@ export const CmsProvider = ({ children }) => {
       deletePartner,
       reorderPartners,
       resetPartners,
+      addOutlet,
+      updateOutlet,
+      deleteOutlet,
+      reorderOutlets,
+      resetOutlets,
       refreshInstagramFeed,
       getInstagramOAuthUrl,
       updateInstagramSettings,

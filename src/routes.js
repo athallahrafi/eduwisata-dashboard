@@ -15,6 +15,7 @@ const Dashboard = React.lazy(() => import('./views/dashboard/Dashboard'))
 const ProdukList = React.lazy(() => import('./views/produk/ProdukList'))
 const ProdukForm = React.lazy(() => import('./views/produk/ProdukForm'))
 const KategoriList = React.lazy(() => import('./views/kategori/KategoriList'))
+const OutletList = React.lazy(() => import('./views/outlet/OutletList'))
 const ArtikelList = React.lazy(() => import('./views/artikel/ArtikelList'))
 const ArtikelEditor = React.lazy(() => import('./views/artikel/ArtikelEditor'))
 const TestimoniList = React.lazy(() => import('./views/testimoni/TestimoniList'))
@@ -34,6 +35,7 @@ export const routes = [
   { path: '/produk/tambah', name: 'Tambah Produk', element: ProdukForm },
   { path: '/produk/edit/:id', name: 'Ubah Produk', element: ProdukForm },
   { path: '/kategori', name: 'Kategori Produk', element: KategoriList },
+  { path: '/outlet', name: 'Outlet Penjualan', element: OutletList },
   { path: '/artikel', exact: true, name: 'Artikel', element: ArtikelList },
   { path: '/artikel/tulis', name: 'Tulis Artikel', element: ArtikelEditor },
   { path: '/artikel/edit/:id', name: 'Edit Artikel', element: ArtikelEditor },
