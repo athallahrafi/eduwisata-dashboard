@@ -1,5 +1,4 @@
 import React, { useState } from 'react'
-import DOMPurify from 'dompurify'
 import { useNavigate, useParams } from 'react-router-dom'
 import PropTypes from 'prop-types'
 import {
@@ -32,6 +31,7 @@ import { useCms } from '../../context/CmsContext'
 import { useAuth } from '../../context/AuthContext'
 import RichTextEditor from '../../components/RichTextEditor'
 import { formatApiErrorMessage } from '../../services/apiClient'
+import { sanitizeArticleContent } from '../../utils/articleHtml'
 import { createSvgPlaceholder, formatDate, slugify, stripHtml } from '../../utils/cmsHelpers'
 
 const ARTICLE_TOPICS = ['Profil Wisata', 'Edukasi', 'UMKM', 'Informasi', 'Kegiatan Desa', 'Umum']
@@ -143,7 +143,7 @@ const ArtikelEditorInner = ({
     setUploading(true)
     setError('')
     try {
-      const uploaded = await uploadImage(file)
+      const uploaded = await uploadImage(file, 'articles')
       setFormData((prev) => ({ ...prev, coverImage: uploaded.url }))
     } catch (err) {
       setError(formatApiErrorMessage(err, 'Gagal mengunggah gambar sampul.'))
@@ -527,9 +527,8 @@ const ArtikelEditorInner = ({
           <div
             className="cms-article-preview"
             dangerouslySetInnerHTML={{
-              __html: DOMPurify.sanitize(
+              __html: sanitizeArticleContent(
                 formData.content || '<p class="text-body-secondary">Belum ada isi artikel.</p>',
-                { FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form'] },
               ),
             }}
           />

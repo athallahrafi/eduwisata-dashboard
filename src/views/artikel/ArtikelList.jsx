@@ -1,5 +1,4 @@
 import React, { useMemo, useState } from 'react'
-import DOMPurify from 'dompurify'
 import { useNavigate } from 'react-router-dom'
 import {
   CAlert,
@@ -48,6 +47,7 @@ import {
 import { useCms } from '../../context/CmsContext'
 import { articleApi } from '../../services/cmsApi'
 import { formatApiErrorMessage } from '../../services/apiClient'
+import { sanitizeArticleContent } from '../../utils/articleHtml'
 import { createSvgPlaceholder, formatDate, formatDateTime } from '../../utils/cmsHelpers'
 
 const ArtikelList = () => {
@@ -521,9 +521,7 @@ const ArtikelList = () => {
             <div
               className="cms-article-preview"
               dangerouslySetInnerHTML={{
-                __html: DOMPurify.sanitize(previewArticle.content || '<p>Belum ada isi.</p>', {
-                  FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form'],
-                }),
+                __html: sanitizeArticleContent(previewArticle.content || '<p>Belum ada isi.</p>'),
               }}
             />
             {previewArticle.tags?.length > 0 && (

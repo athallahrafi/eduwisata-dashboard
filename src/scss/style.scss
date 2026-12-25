@@ -66,12 +66,22 @@ body {
   }
 }
 
+.cms-rich-editor-stage {
+  position: relative;
+}
+
 .cms-rich-editor {
   min-height: 320px;
   max-height: 540px;
   overflow-y: auto;
   outline: none;
   line-height: 1.65;
+
+  &::after {
+    content: '';
+    display: table;
+    clear: both;
+  }
 
   &:empty::before {
     content: attr(data-placeholder);
@@ -84,6 +94,48 @@ body {
     margin-top: 1rem;
     margin-bottom: 0.5rem;
     font-weight: 600;
+    clear: both;
+  }
+
+  hr {
+    clear: both;
+  }
+
+  blockquote {
+    border-left: 4px solid var(--cui-primary);
+    padding-left: 1rem;
+    margin: 1rem 0;
+    color: var(--cui-secondary-color);
+    font-style: italic;
+  }
+
+  img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 0.375rem;
+    cursor: pointer;
+  }
+}
+
+.cms-article-preview {
+  line-height: 1.7;
+
+  &::after {
+    content: '';
+    display: table;
+    clear: both;
+  }
+
+  h2,
+  h3 {
+    margin-top: 1.25rem;
+    margin-bottom: 0.5rem;
+    font-weight: 600;
+    clear: both;
+  }
+
+  hr {
+    clear: both;
   }
 
   blockquote {
@@ -101,27 +153,155 @@ body {
   }
 }
 
-.cms-article-preview {
-  line-height: 1.7;
-
-  h2,
-  h3 {
-    margin-top: 1.25rem;
-    margin-bottom: 0.5rem;
-    font-weight: 600;
-  }
-
-  blockquote {
-    border-left: 4px solid var(--cui-primary);
-    padding-left: 1rem;
-    margin: 1rem 0;
-    color: var(--cui-secondary-color);
-    font-style: italic;
-  }
+/* Kontrak gambar artikel kanonis (konsisten dengan halaman publik) */
+.edu-article-figure {
+  display: block;
+  max-width: 100%;
+  margin: 1.25rem 0;
+  box-sizing: border-box;
 
   img {
-    max-width: 100%;
+    display: block;
+    width: 100%;
     height: auto;
-    border-radius: 0.375rem;
+    border-radius: 0.5rem;
   }
+}
+
+.edu-article-figcaption {
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--cui-secondary-color);
+  text-align: center;
+  font-style: italic;
+}
+
+.edu-img-align-left {
+  margin-left: 0;
+  margin-right: auto;
+  clear: both;
+}
+
+.edu-img-align-center {
+  margin-left: auto;
+  margin-right: auto;
+  clear: both;
+}
+
+.edu-img-align-right {
+  margin-left: auto;
+  margin-right: 0;
+  clear: both;
+}
+
+.edu-img-align-float-left {
+  float: left;
+  margin: 0.25rem 1.25rem 0.75rem 0;
+}
+
+.edu-img-align-float-right {
+  float: right;
+  margin: 0.25rem 0 0.75rem 1.25rem;
+}
+
+.edu-img-align-full {
+  width: 100% !important;
+  margin: 1.25rem 0;
+  clear: both;
+}
+
+@media (max-width: 576px) {
+  .edu-article-figure,
+  .edu-img-align-float-left,
+  .edu-img-align-float-right {
+    float: none !important;
+    width: 100% !important;
+    margin: 1rem 0 !important;
+  }
+}
+
+/* React Floating Overlay (dirender di luar contentEditable) */
+.cms-image-overlay-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 20;
+  overflow: visible;
+}
+
+.cms-image-selection-box {
+  position: absolute;
+  border: 2px solid var(--cui-primary);
+  border-radius: 0.5rem;
+  pointer-events: none;
+  box-sizing: border-box;
+}
+
+.cms-image-size-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  background: rgba(17, 24, 39, 0.78);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+  line-height: 1.2;
+}
+
+.cms-image-resize-handle {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  background: #fff;
+  border: 2px solid var(--cui-primary);
+  border-radius: 3px;
+  pointer-events: auto;
+  touch-action: none;
+
+  &--se {
+    right: -7px;
+    bottom: -7px;
+    cursor: nwse-resize;
+  }
+
+  &--sw {
+    left: -7px;
+    bottom: -7px;
+    cursor: nesw-resize;
+  }
+}
+
+.cms-image-toolbar {
+  position: absolute;
+  pointer-events: auto;
+  z-index: 25;
+  max-width: min(96%, 440px);
+}
+
+.cms-image-width-slider {
+  width: 84px;
+}
+
+.cms-image-drag-grip {
+  cursor: grab;
+  touch-action: none;
+
+  &:active {
+    cursor: grabbing;
+  }
+}
+
+.cms-image-drop-indicator {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  height: 3px;
+  background: var(--cui-primary);
+  border-radius: 2px;
+  pointer-events: none;
+  box-shadow: 0 0 0 2px rgba(var(--cui-primary-rgb), 0.25);
 }
