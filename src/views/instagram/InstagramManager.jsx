@@ -55,6 +55,7 @@ const InstagramManager = () => {
   const [tokenInput, setTokenInput] = useState('')
   const [igBusinessAccountId, setIgBusinessAccountId] = useState('')
   const [expiresInDays, setExpiresInDays] = useState('60')
+  const [neverExpires, setNeverExpires] = useState(false)
   const [showToken, setShowToken] = useState(false)
   const [savingToken, setSavingToken] = useState(false)
   const [syncing, setSyncing] = useState(false)
@@ -248,14 +249,17 @@ const InstagramManager = () => {
     setSavingToken(true)
     setFeedback(null)
     try {
-      const days = Math.min(365, Math.max(1, Number(expiresInDays) || 60))
-      const payload = { accessToken: cleanToken, expiresInDays: days }
+      const payload = { accessToken: cleanToken, neverExpires: Boolean(neverExpires) }
+      if (!neverExpires) {
+        payload.expiresInDays = Math.min(365, Math.max(1, Number(expiresInDays) || 60))
+      }
       if (cleanIgId) {
         payload.igBusinessAccountId = cleanIgId
       }
       const res = await saveInstagramToken(payload)
       setTokenInput('')
       setIgBusinessAccountId('')
+      setNeverExpires(false)
       setFeedback({
         color: res?.lastRefreshError ? 'warning' : 'success',
         text: res?.lastRefreshError
@@ -310,10 +314,22 @@ const InstagramManager = () => {
   const oauthReady = Boolean(instagramStatus?.oauthConfigured)
   const tokenApiLabel =
     instagramStatus?.tokenApiType === 'facebook_graph'
-      ? 'Facebook Graph (EAA...)'
+      ? 'Graph API (EAA...)'
       : instagramStatus?.tokenApiType === 'instagram_login'
         ? 'Instagram Login (IGAA...)'
         : ''
+  const tokenSourceLabel =
+    instagramStatus?.tokenSource === 'manual'
+      ? 'Dashboard'
+      : instagramStatus?.tokenSource === 'unified_oauth'
+        ? 'OAuth Unified'
+        : instagramStatus?.tokenSource === 'oauth'
+          ? 'OAuth'
+          : 'Env'
+  const oauthReadyLabel =
+    instagramStatus?.oauthMode === 'unified'
+      ? 'OAuth Siap (Unified Login)'
+      : 'OAuth Siap (Instagram Login)'
 
   return (
     <>
@@ -393,12 +409,7 @@ const InstagramManager = () => {
                 </CBadge>
                 {instagramStatus?.tokenSource && (
                   <CBadge color="light" textColor="dark" className="border">
-                    Sumber:{' '}
-                    {instagramStatus.tokenSource === 'manual'
-                      ? 'Dashboard'
-                      : instagramStatus.tokenSource === 'oauth'
-                        ? 'OAuth'
-                        : 'Env'}
+                    Sumber: {tokenSourceLabel}
                   </CBadge>
                 )}
                 {tokenApiLabel && (
@@ -408,10 +419,17 @@ const InstagramManager = () => {
                 )}
               </div>
               <div className="small text-body-secondary mt-2">
-                {instagramStatus?.tokenExpiresAt
-                  ? `Token berlaku s/d: ${formatDateTime(instagramStatus.tokenExpiresAt)}`
-                  : 'Hubungkan akun Business/Creator lewat OAuth atau IG_ACCESS_TOKEN.'}
+                {instagramStatus?.tokenNeverExpires
+                  ? 'Token permanen (Unified Login / System User, tanpa kedaluwarsa).'
+                  : instagramStatus?.tokenExpiresAt
+                    ? `Token berlaku s/d: ${formatDateTime(instagramStatus.tokenExpiresAt)}`
+                    : 'Hubungkan akun Business/Creator lewat OAuth atau IG_ACCESS_TOKEN.'}
               </div>
+              {instagramStatus?.igBusinessAccountId && (
+                <div className="small text-body-secondary mt-1">
+                  IG Account ID: <code>{instagramStatus.igBusinessAccountId}</code>
+                </div>
+              )}
             </CCardBody>
           </CCard>
         </CCol>
@@ -424,7 +442,7 @@ const InstagramManager = () => {
               </div>
               <div className="mt-2">
                 <CBadge color={oauthReady ? 'info' : 'secondary'}>
-                  {oauthReady ? 'OAuth Siap (IG_APP_ID aktif)' : 'Belum Dikonfigurasi'}
+                  {oauthReady ? oauthReadyLabel : 'Belum Dikonfigurasi'}
                 </CBadge>
               </div>
               <div className="small text-body-secondary mt-2">
@@ -534,6 +552,7 @@ const InstagramManager = () => {
                   min={1}
                   max={365}
                   value={expiresInDays}
+                  disabled={neverExpires}
                   onChange={(e) => setExpiresInDays(e.target.value)}
                 />
               </CCol>
@@ -548,30 +567,32 @@ const InstagramManager = () => {
                   {savingToken ? 'Menyimpan Token...' : 'Simpan IG_ACCESS_TOKEN'}
                 </CButton>
               </CCol>
+              <CCol xs={12}>
+                <CFormSwitch
+                  id="ig-token-never-expires"
+                  label="Token permanen / System User (tanpa kedaluwarsa — disarankan untuk Unified Login & Page Token)"
+                  checked={neverExpires}
+                  onChange={(e) => setNeverExpires(e.target.checked)}
+                />
+              </CCol>
               <CCol md={6}>
                 <CFormLabel htmlFor="ig-business-account-id" className="small">
-                  IG Business Account ID (Opsional, khusus token <code>EAA...</code>)
+                  IG Account ID (Opsional, khusus token <code>EAA...</code>)
                 </CFormLabel>
                 <CFormInput
                   id="ig-business-account-id"
                   value={igBusinessAccountId}
                   onChange={(e) => setIgBusinessAccountId(e.target.value.replace(/[^\d]/g, ''))}
-                  placeholder="Kosongkan untuk deteksi otomatis dari Facebook Page"
+                  placeholder="Kosongkan untuk deteksi otomatis (Unified Login / FB Page)"
                 />
               </CCol>
               <CCol md={6}>
                 <div className="small text-body-secondary">
-                  Backend mendeteksi otomatis token{' '}
-                  <strong>
-                    Instagram Login (<code>IGAA...</code>)
-                  </strong>{' '}
-                  maupun{' '}
-                  <strong>
-                    Facebook Graph API (<code>EAA...</code>)
-                  </strong>
-                  . Untuk token <code>EAA...</code>, pastikan akun IG Business/Creator sudah
-                  terhubung ke Facebook Page dengan izin <code>pages_show_list</code> dan{' '}
-                  <code>instagram_basic</code>.
+                  Backend mendukung 3 jalur resmi Meta: <strong>Unified Login</strong> (
+                  <code>EAA...</code> BISU, tanpa Facebook Page),{' '}
+                  <strong>Instagram Login lama</strong> (<code>IGAA...</code>), dan{' '}
+                  <strong>Facebook Login + Page</strong> (<code>EAA...</code> dengan izin{' '}
+                  <code>pages_show_list</code> &amp; <code>instagram_basic</code>).
                 </div>
               </CCol>
             </CRow>
