@@ -10,6 +10,20 @@ const rawEnvApiBaseUrl =
   typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env.VITE_API_BASE_URL : ''
 
 export const API_BASE_URL = rawEnvApiBaseUrl?.replace(/\/$/, '') || 'http://localhost:5000/api/v1'
+export const API_ORIGIN = API_BASE_URL.replace(/\/api\/v1$/, '')
+
+/**
+ * Resolves backend-relative asset paths (e.g. /api/instagram/media/...) against API_ORIGIN
+ * so preview images keep working across Vercel -> Render cross-origin deployments.
+ */
+export const resolveApiAssetUrl = (rawUrl, apiOrigin = API_ORIGIN) => {
+  if (!rawUrl || typeof rawUrl !== 'string') return ''
+  const trimmed = rawUrl.trim()
+  if (trimmed.startsWith('/api/')) {
+    return `${String(apiOrigin || '').replace(/\/$/, '')}${trimmed}`
+  }
+  return trimmed
+}
 
 export const TOKEN_STORAGE_KEY = 'eduwisata_cms_token'
 

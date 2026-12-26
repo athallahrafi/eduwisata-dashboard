@@ -32,7 +32,7 @@ import {
 } from '@coreui/icons'
 import { useLocation } from 'react-router-dom'
 import { useCms } from '../../context/CmsContext'
-import { formatApiErrorMessage } from '../../services/apiClient'
+import { formatApiErrorMessage, resolveApiAssetUrl } from '../../services/apiClient'
 import { formatDate, formatDateTime } from '../../utils/cmsHelpers'
 
 const InstagramManager = () => {
@@ -53,6 +53,7 @@ const InstagramManager = () => {
   const [savingSettings, setSavingSettings] = useState(false)
   const [togglingVisible, setTogglingVisible] = useState(false)
   const [tokenInput, setTokenInput] = useState('')
+  const [igBusinessAccountId, setIgBusinessAccountId] = useState('')
   const [expiresInDays, setExpiresInDays] = useState('60')
   const [showToken, setShowToken] = useState(false)
   const [savingToken, setSavingToken] = useState(false)
@@ -235,12 +236,26 @@ const InstagramManager = () => {
       return
     }
 
+    const cleanIgId = igBusinessAccountId.trim()
+    if (cleanIgId && !/^\d{5,30}$/.test(cleanIgId)) {
+      setFeedback({
+        color: 'danger',
+        text: 'IG Business Account ID harus berupa angka 5–30 digit (atau kosongkan untuk deteksi otomatis).',
+      })
+      return
+    }
+
     setSavingToken(true)
     setFeedback(null)
     try {
       const days = Math.min(365, Math.max(1, Number(expiresInDays) || 60))
-      const res = await saveInstagramToken({ accessToken: cleanToken, expiresInDays: days })
+      const payload = { accessToken: cleanToken, expiresInDays: days }
+      if (cleanIgId) {
+        payload.igBusinessAccountId = cleanIgId
+      }
+      const res = await saveInstagramToken(payload)
       setTokenInput('')
+      setIgBusinessAccountId('')
       setFeedback({
         color: res?.lastRefreshError ? 'warning' : 'success',
         text: res?.lastRefreshError
@@ -279,7 +294,26 @@ const InstagramManager = () => {
   const previewPosts = instagramStatus?.preview?.posts || []
   const previewProfile = instagramStatus?.preview?.profile
   const isConnected = Boolean(instagramStatus?.instagramConnected)
+  const isLiveSynced =
+    instagramStatus?.connectionState === 'live' ||
+    Boolean(
+      instagramStatus?.liveSyncReady ||
+      (isConnected &&
+        !instagramStatus?.lastRefreshError &&
+        instagramStatus?.preview?.source === 'instagram'),
+    )
+  const hasSyncError =
+    instagramStatus?.connectionState === 'error' ||
+    Boolean(isConnected && instagramStatus?.lastRefreshError)
+  const isExpired =
+    instagramStatus?.connectionState === 'expired' || Boolean(instagramStatus?.tokenExpired)
   const oauthReady = Boolean(instagramStatus?.oauthConfigured)
+  const tokenApiLabel =
+    instagramStatus?.tokenApiType === 'facebook_graph'
+      ? 'Facebook Graph (EAA...)'
+      : instagramStatus?.tokenApiType === 'instagram_login'
+        ? 'Instagram Login (IGAA...)'
+        : ''
 
   return (
     <>
@@ -343,11 +377,19 @@ const InstagramManager = () => {
               </div>
               <div className="d-flex align-items-center flex-wrap gap-2 mt-2">
                 <CBadge
-                  color={isConnected ? 'success' : 'warning'}
-                  textColor={isConnected ? 'white' : 'dark'}
+                  color={
+                    isLiveSynced ? 'success' : hasSyncError || isExpired ? 'danger' : 'warning'
+                  }
+                  textColor={isLiveSynced || hasSyncError || isExpired ? 'white' : 'dark'}
                 >
-                  <CIcon icon={isConnected ? cilCheckCircle : cilWarning} className="me-1" />
-                  {isConnected ? 'Terhubung (Live API)' : 'Mode Contoh'}
+                  <CIcon icon={isLiveSynced ? cilCheckCircle : cilWarning} className="me-1" />
+                  {isLiveSynced
+                    ? 'Terhubung (Live API)'
+                    : hasSyncError
+                      ? 'Token Tersimpan (Gagal Sinkron)'
+                      : isExpired
+                        ? 'Token Kedaluwarsa'
+                        : 'Mode Contoh'}
                 </CBadge>
                 {instagramStatus?.tokenSource && (
                   <CBadge color="light" textColor="dark" className="border">
@@ -357,6 +399,11 @@ const InstagramManager = () => {
                       : instagramStatus.tokenSource === 'oauth'
                         ? 'OAuth'
                         : 'Env'}
+                  </CBadge>
+                )}
+                {tokenApiLabel && (
+                  <CBadge color="info" variant="outline">
+                    {tokenApiLabel}
                   </CBadge>
                 )}
               </div>
@@ -501,6 +548,32 @@ const InstagramManager = () => {
                   {savingToken ? 'Menyimpan Token...' : 'Simpan IG_ACCESS_TOKEN'}
                 </CButton>
               </CCol>
+              <CCol md={6}>
+                <CFormLabel htmlFor="ig-business-account-id" className="small">
+                  IG Business Account ID (Opsional, khusus token <code>EAA...</code>)
+                </CFormLabel>
+                <CFormInput
+                  id="ig-business-account-id"
+                  value={igBusinessAccountId}
+                  onChange={(e) => setIgBusinessAccountId(e.target.value.replace(/[^\d]/g, ''))}
+                  placeholder="Kosongkan untuk deteksi otomatis dari Facebook Page"
+                />
+              </CCol>
+              <CCol md={6}>
+                <div className="small text-body-secondary">
+                  Backend mendeteksi otomatis token{' '}
+                  <strong>
+                    Instagram Login (<code>IGAA...</code>)
+                  </strong>{' '}
+                  maupun{' '}
+                  <strong>
+                    Facebook Graph API (<code>EAA...</code>)
+                  </strong>
+                  . Untuk token <code>EAA...</code>, pastikan akun IG Business/Creator sudah
+                  terhubung ke Facebook Page dengan izin <code>pages_show_list</code> dan{' '}
+                  <code>instagram_basic</code>.
+                </div>
+              </CCol>
             </CRow>
           </CForm>
         </CCardBody>
@@ -611,7 +684,7 @@ const InstagramManager = () => {
                 <CCol key={post.id} xs={6} md={4} lg={2} style={{ flex: '1 1 18%' }}>
                   <CCard className="h-100">
                     <img
-                      src={post.imageUrl}
+                      src={resolveApiAssetUrl(post.imageUrl)}
                       alt={post.caption || 'Postingan Instagram'}
                       className="card-img-top"
                       style={{ aspectRatio: '1 / 1', objectFit: 'cover' }}

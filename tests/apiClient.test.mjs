@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { formatDate, formatRupiah, slugify, stripHtml } from '../src/utils/cmsHelpers.js'
-import { diagnoseFetchError } from '../src/services/apiClient.js'
+import { diagnoseFetchError, resolveApiAssetUrl } from '../src/services/apiClient.js'
 import {
   extractMaintenanceInfo,
   isMaintenanceErrorPayload,
@@ -157,5 +157,26 @@ describe('maintenance utility helpers', () => {
       estimate: '20 menit',
     })
     assert.deepEqual(extractMaintenanceInfo(null), { message: '', estimate: '' })
+  })
+
+  it('resolveApiAssetUrl prefixes relative /api/ media paths against API origin', () => {
+    assert.equal(
+      resolveApiAssetUrl(
+        '/api/instagram/media/post-1.jpg',
+        'https://eduwisata-belik-ayu-api.onrender.com',
+      ),
+      'https://eduwisata-belik-ayu-api.onrender.com/api/instagram/media/post-1.jpg',
+    )
+    assert.equal(
+      resolveApiAssetUrl(
+        'https://example.supabase.co/storage/v1/object/public/media-public/instagram/cache/post-1.jpg',
+        'https://eduwisata-belik-ayu-api.onrender.com',
+      ),
+      'https://example.supabase.co/storage/v1/object/public/media-public/instagram/cache/post-1.jpg',
+    )
+    assert.equal(
+      resolveApiAssetUrl('data:image/svg+xml;utf8,<svg/>', 'https://api.example.com'),
+      'data:image/svg+xml;utf8,<svg/>',
+    )
   })
 })
