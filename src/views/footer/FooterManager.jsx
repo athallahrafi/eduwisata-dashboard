@@ -30,12 +30,15 @@ import {
 } from '../../constants/footerSocialPlatforms'
 import FooterSocialFields from '../../components/FooterSocialFields'
 import { useCms } from '../../context/CmsContext'
+import { useConfirm } from '../../context/ConfirmDialogContext'
+import { useUnsavedChanges } from '../../context/UnsavedChangesContext'
 import { formatApiErrorMessage } from '../../services/apiClient'
 
 const DEFAULT_SOCIALS = DEFAULT_FOOTER_SOCIALS
 const DEFAULT_CONFIG = DEFAULT_FOOTER_CONFIG
 
 const FooterManager = () => {
+  const confirm = useConfirm()
   const {
     pageTexts,
     footerSocials,
@@ -55,6 +58,12 @@ const FooterManager = () => {
   const [resetModalVisible, setResetModalVisible] = useState(false)
   const [resetting, setResetting] = useState(false)
   const [feedback, setFeedback] = useState(null)
+
+  const isDirty = Boolean(textDraft || configDraft || socialsDraft)
+  useUnsavedChanges(
+    isDirty,
+    'Anda memiliki perubahan pengaturan Footer yang belum disimpan. Jika meninggalkan atau memuat ulang halaman, isi field form akan hilang. Apakah Anda yakin?',
+  )
 
   const activeFooterTexts = useMemo(
     () => ({
@@ -121,6 +130,17 @@ const FooterManager = () => {
   }
 
   const handleReload = async () => {
+    if (isDirty) {
+      const confirmed = await confirm({
+        title: 'Konfirmasi Muat Ulang Pengaturan Footer',
+        message:
+          'Apakah Anda yakin ingin memuat ulang data? Reload akan menghapus isi field form footer yang belum disimpan.',
+        confirmText: 'Ya, Muat Ulang',
+        cancelText: 'Batal',
+        confirmColor: 'warning',
+      })
+      if (!confirmed) return
+    }
     setTextDraft(null)
     setConfigDraft(null)
     setSocialsDraft(null)
@@ -129,6 +149,16 @@ const FooterManager = () => {
 
   const handleSaveAll = async (e) => {
     e.preventDefault()
+    const confirmed = await confirm({
+      title: 'Konfirmasi Simpan Pengaturan Footer',
+      message:
+        'Apakah Anda yakin ingin menyimpan seluruh perubahan konten, tautan, dan sosial media pada Footer website?',
+      confirmText: 'Ya, Simpan Footer',
+      cancelText: 'Batal',
+      confirmColor: 'primary',
+    })
+    if (!confirmed) return
+
     setSaving(true)
     setFeedback(null)
 

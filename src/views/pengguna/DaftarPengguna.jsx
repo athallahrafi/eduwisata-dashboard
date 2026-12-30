@@ -44,6 +44,8 @@ import {
 import defaultAvatar from '../../assets/images/eduwisata.png'
 import { useAuth } from '../../context/AuthContext'
 import { useCms } from '../../context/CmsContext'
+import { useConfirm } from '../../context/ConfirmDialogContext'
+import { useUnsavedChanges } from '../../context/UnsavedChangesContext'
 import { userApi } from '../../services/cmsApi'
 import { formatApiErrorMessage } from '../../services/apiClient'
 import { formatDateTime } from '../../utils/cmsHelpers'
@@ -51,6 +53,7 @@ import { PASSWORD_HINT_TEXT, validateStrongPassword } from '../../utils/password
 
 const DaftarPengguna = () => {
   const { user: currentUser } = useAuth()
+  const confirm = useConfirm()
   const { users: ctxUsers, onlineUsersCount: ctxOnlineCount, refreshUsers } = useCms()
 
   const isAdmin = currentUser?.role === 'ADMIN'
@@ -73,6 +76,11 @@ const DaftarPengguna = () => {
 
   const [editTarget, setEditTarget] = useState(null)
   const [editForm, setEditForm] = useState({ name: '', role: 'EDITOR', isActive: true })
+  const [initialEditForm, setInitialEditForm] = useState({
+    name: '',
+    role: 'EDITOR',
+    isActive: true,
+  })
   const [savingEdit, setSavingEdit] = useState(false)
 
   const [resetTarget, setResetTarget] = useState(null)
@@ -81,6 +89,24 @@ const DaftarPengguna = () => {
 
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [deleting, setDeleting] = useState(false)
+
+  const isCreateDirty =
+    createOpen &&
+    Boolean(
+      createForm.name.trim() ||
+      createForm.email.trim() ||
+      createForm.password ||
+      createForm.role !== 'EDITOR' ||
+      createForm.isActive !== true,
+    )
+  const isEditDirty =
+    Boolean(editTarget) && JSON.stringify(editForm) !== JSON.stringify(initialEditForm)
+  const isResetDirty = Boolean(resetTarget) && Boolean(newPassword)
+
+  useUnsavedChanges(
+    isCreateDirty || isEditDirty || isResetDirty,
+    'Anda memiliki isi form pengguna yang belum disimpan. Meninggalkan atau memuat ulang halaman akan menghapus isi form tersebut. Apakah Anda yakin?',
+  )
 
   const loadUsers = useCallback(async () => {
     setLoading(true)
@@ -186,18 +212,77 @@ const DaftarPengguna = () => {
     }
   }
 
+  const handleCloseCreateModal = async () => {
+    if (savingCreate) return
+    if (isCreateDirty) {
+      const confirmed = await confirm({
+        title: 'Batalkan Tambah Pengguna?',
+        message:
+          'Isi field form pengguna baru yang belum disimpan akan hilang. Apakah Anda yakin ingin menutup form ini?',
+        confirmText: 'Ya, Tutup Form',
+        cancelText: 'Kembali Mengisi',
+        confirmColor: 'warning',
+      })
+      if (!confirmed) return
+    }
+    setCreateOpen(false)
+  }
+
   const openEditModal = (target) => {
-    setEditTarget(target)
-    setEditForm({
+    const nextEdit = {
       name: target.name || '',
       role: target.role || 'EDITOR',
       isActive: Boolean(target.isActive),
-    })
+    }
+    setEditTarget(target)
+    setEditForm(nextEdit)
+    setInitialEditForm(nextEdit)
+  }
+
+  const handleCloseEditModal = async () => {
+    if (savingEdit) return
+    if (isEditDirty) {
+      const confirmed = await confirm({
+        title: 'Batalkan Perubahan Pengguna?',
+        message:
+          'Perubahan data pengguna yang belum disimpan akan hilang. Apakah Anda yakin ingin menutup form ini?',
+        confirmText: 'Ya, Tutup Form',
+        cancelText: 'Kembali Mengisi',
+        confirmColor: 'warning',
+      })
+      if (!confirmed) return
+    }
+    setEditTarget(null)
+  }
+
+  const handleCloseResetModal = async () => {
+    if (savingReset) return
+    if (isResetDirty) {
+      const confirmed = await confirm({
+        title: 'Batalkan Reset Password?',
+        message: 'Password baru yang telah diketik belum disimpan. Yakin ingin menutup form ini?',
+        confirmText: 'Ya, Tutup Form',
+        cancelText: 'Kembali Mengisi',
+        confirmColor: 'warning',
+      })
+      if (!confirmed) return
+    }
+    setResetTarget(null)
+    setNewPassword('')
   }
 
   const handleSaveEdit = async (e) => {
     e.preventDefault()
     if (!editTarget) return
+    const confirmed = await confirm({
+      title: 'Konfirmasi Simpan Perubahan Pengguna',
+      message: `Apakah Anda yakin ingin menyimpan perubahan data/role untuk pengguna "${editTarget.name}"?`,
+      confirmText: 'Ya, Simpan Perubahan',
+      cancelText: 'Batal',
+      confirmColor: 'primary',
+    })
+    if (!confirmed) return
+
     setSavingEdit(true)
     setFeedback(null)
     try {
@@ -226,6 +311,15 @@ const DaftarPengguna = () => {
       setFeedback({ color: 'danger', text: pwErr })
       return
     }
+    const confirmed = await confirm({
+      title: 'Konfirmasi Reset Password Pengguna',
+      message: `Apakah Anda yakin ingin mereset password untuk "${resetTarget.name}" (${resetTarget.email})?`,
+      confirmText: 'Ya, Reset Password',
+      cancelText: 'Batal',
+      confirmColor: 'warning',
+    })
+    if (!confirmed) return
+
     setSavingReset(true)
     setFeedback(null)
     try {
@@ -502,7 +596,7 @@ const DaftarPengguna = () => {
       </CCard>
 
       {/* Modal Tambah Pengguna (Khusus ADMIN) */}
-      <CModal visible={createOpen} onClose={() => !savingCreate && setCreateOpen(false)}>
+      <CModal visible={createOpen} onClose={handleCloseCreateModal} backdrop="static">
         <CModalHeader>
           <CModalTitle>Tambah Pengguna Baru</CModalTitle>
         </CModalHeader>
@@ -567,7 +661,7 @@ const DaftarPengguna = () => {
               color="secondary"
               variant="ghost"
               disabled={savingCreate}
-              onClick={() => setCreateOpen(false)}
+              onClick={handleCloseCreateModal}
             >
               Batal
             </CButton>
@@ -579,7 +673,7 @@ const DaftarPengguna = () => {
       </CModal>
 
       {/* Modal Edit Pengguna / Role */}
-      <CModal visible={Boolean(editTarget)} onClose={() => !savingEdit && setEditTarget(null)}>
+      <CModal visible={Boolean(editTarget)} onClose={handleCloseEditModal} backdrop="static">
         <CModalHeader>
           <CModalTitle>Edit Pengguna</CModalTitle>
         </CModalHeader>
@@ -623,7 +717,7 @@ const DaftarPengguna = () => {
               color="secondary"
               variant="ghost"
               disabled={savingEdit}
-              onClick={() => setEditTarget(null)}
+              onClick={handleCloseEditModal}
             >
               Batal
             </CButton>
@@ -635,7 +729,7 @@ const DaftarPengguna = () => {
       </CModal>
 
       {/* Modal Reset Password */}
-      <CModal visible={Boolean(resetTarget)} onClose={() => !savingReset && setResetTarget(null)}>
+      <CModal visible={Boolean(resetTarget)} onClose={handleCloseResetModal} backdrop="static">
         <CModalHeader>
           <CModalTitle>Reset Password Pengguna</CModalTitle>
         </CModalHeader>
@@ -661,7 +755,7 @@ const DaftarPengguna = () => {
               color="secondary"
               variant="ghost"
               disabled={savingReset}
-              onClick={() => setResetTarget(null)}
+              onClick={handleCloseResetModal}
             >
               Batal
             </CButton>

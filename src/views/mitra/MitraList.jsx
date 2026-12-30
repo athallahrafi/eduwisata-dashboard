@@ -42,6 +42,8 @@ import {
   cilTrash,
 } from '@coreui/icons'
 import { useCms } from '../../context/CmsContext'
+import { useConfirm } from '../../context/ConfirmDialogContext'
+import { useUnsavedChanges } from '../../context/UnsavedChangesContext'
 import { formatApiErrorMessage } from '../../services/apiClient'
 
 const emptyForm = {
@@ -75,6 +77,7 @@ const isValidLogoInput = (value) => {
 }
 
 const MitraList = () => {
+  const confirm = useConfirm()
   const {
     partners,
     loading,
@@ -94,9 +97,19 @@ const MitraList = () => {
   const [formModalVisible, setFormModalVisible] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [formData, setFormData] = useState(emptyForm)
+  const [initialFormData, setInitialFormData] = useState(emptyForm)
   const [formError, setFormError] = useState('')
   const [uploadingLogo, setUploadingLogo] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+
+  const isModalDirty = useMemo(
+    () => formModalVisible && JSON.stringify(formData) !== JSON.stringify(initialFormData),
+    [formModalVisible, formData, initialFormData],
+  )
+  useUnsavedChanges(
+    isModalDirty,
+    'Anda memiliki perubahan pada form mitra yang belum disimpan. Meninggalkan atau memuat ulang halaman akan menghapus isi form tersebut. Apakah Anda yakin?',
+  )
 
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [deleting, setDeleting] = useState(false)
@@ -135,13 +148,13 @@ const MitraList = () => {
   const openCreateModal = () => {
     setEditingId(null)
     setFormData(emptyForm)
+    setInitialFormData(emptyForm)
     setFormError('')
     setFormModalVisible(true)
   }
 
   const openEditModal = (item) => {
-    setEditingId(item.id)
-    setFormData({
+    const nextData = {
       name: item.name || '',
       logoUrl: item.logoUrl || '',
       sector: item.sector || '',
@@ -152,9 +165,28 @@ const MitraList = () => {
       period: item.period || '',
       websiteUrl: item.websiteUrl || '',
       isActive: item.isActive !== false,
-    })
+    }
+    setEditingId(item.id)
+    setFormData(nextData)
+    setInitialFormData(nextData)
     setFormError('')
     setFormModalVisible(true)
+  }
+
+  const handleCloseFormModal = async () => {
+    if (submitting || uploadingLogo) return
+    if (isModalDirty) {
+      const confirmed = await confirm({
+        title: 'Batalkan Perubahan Data Mitra?',
+        message:
+          'Isi field form mitra yang belum disimpan akan hilang. Apakah Anda yakin ingin menutup form ini?',
+        confirmText: 'Ya, Tutup Form',
+        cancelText: 'Kembali Mengisi',
+        confirmColor: 'warning',
+      })
+      if (!confirmed) return
+    }
+    setFormModalVisible(false)
   }
 
   const handleLogoUpload = async (e) => {
@@ -222,6 +254,17 @@ const MitraList = () => {
       isActive: Boolean(formData.isActive),
     }
 
+    if (editingId) {
+      const confirmed = await confirm({
+        title: 'Konfirmasi Simpan Perubahan Mitra',
+        message: `Apakah Anda yakin ingin menyimpan perubahan pada data mitra "${name}"?`,
+        confirmText: 'Ya, Simpan Perubahan',
+        cancelText: 'Batal',
+        confirmColor: 'primary',
+      })
+      if (!confirmed) return
+    }
+
     setSubmitting(true)
     try {
       if (editingId) {
@@ -240,9 +283,18 @@ const MitraList = () => {
   }
 
   const handleToggleActive = async (item) => {
+    const nextActive = item.isActive === false
+    const confirmed = await confirm({
+      title: 'Konfirmasi Ubah Status Mitra',
+      message: `Apakah Anda yakin ingin ${nextActive ? 'menampilkan' : 'menyembunyikan'} mitra "${item.name}" pada halaman Kemitraan?`,
+      confirmText: nextActive ? 'Ya, Tampilkan' : 'Ya, Sembunyikan',
+      cancelText: 'Batal',
+      confirmColor: nextActive ? 'success' : 'warning',
+    })
+    if (!confirmed) return
+
     setBusyId(item.id)
     try {
-      const nextActive = item.isActive === false
       await updatePartner(item.id, { isActive: nextActive })
       setFeedback({
         color: 'success',
@@ -563,11 +615,7 @@ const MitraList = () => {
       </CCard>
 
       {/* Modal Tambah / Edit Mitra */}
-      <CModal
-        size="lg"
-        visible={formModalVisible}
-        onClose={() => !submitting && setFormModalVisible(false)}
-      >
+      <CModal size="lg" visible={formModalVisible} onClose={handleCloseFormModal} backdrop="static">
         <CModalHeader>
           <CModalTitle>{editingId ? 'Ubah Data Mitra' : 'Tambah Mitra Baru'}</CModalTitle>
         </CModalHeader>
@@ -722,8 +770,8 @@ const MitraList = () => {
             <CButton
               color="secondary"
               variant="outline"
-              onClick={() => setFormModalVisible(false)}
-              disabled={submitting}
+              onClick={handleCloseFormModal}
+              disabled={submitting || uploadingLogo}
             >
               Batal
             </CButton>

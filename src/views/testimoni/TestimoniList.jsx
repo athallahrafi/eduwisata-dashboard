@@ -40,6 +40,8 @@ import {
   cilTrash,
 } from '@coreui/icons'
 import { useCms } from '../../context/CmsContext'
+import { useConfirm } from '../../context/ConfirmDialogContext'
+import { useUnsavedChanges } from '../../context/UnsavedChangesContext'
 import { formatApiErrorMessage } from '../../services/apiClient'
 import { formatDate } from '../../utils/cmsHelpers'
 
@@ -69,6 +71,7 @@ const isValidImageInput = (value) => {
 }
 
 const TestimoniList = () => {
+  const confirm = useConfirm()
   const {
     testimonials,
     testimonialsVisible,
@@ -90,9 +93,19 @@ const TestimoniList = () => {
   const [formModalVisible, setFormModalVisible] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [formData, setFormData] = useState(emptyForm)
+  const [initialFormData, setInitialFormData] = useState(emptyForm)
   const [formError, setFormError] = useState('')
   const [uploadingCover, setUploadingCover] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+
+  const isModalDirty = useMemo(
+    () => formModalVisible && JSON.stringify(formData) !== JSON.stringify(initialFormData),
+    [formModalVisible, formData, initialFormData],
+  )
+  useUnsavedChanges(
+    isModalDirty,
+    'Anda memiliki perubahan pada form testimoni yang belum disimpan. Meninggalkan atau memuat ulang halaman akan menghapus isi form tersebut. Apakah Anda yakin?',
+  )
 
   // Modal Hapus
   const [deleteTarget, setDeleteTarget] = useState(null)
@@ -111,9 +124,20 @@ const TestimoniList = () => {
   }, [testimonials, search])
 
   const handleToggleVisibility = async () => {
+    const nextVisible = !testimonialsVisible
+    const confirmed = await confirm({
+      title: 'Konfirmasi Ubah Visibilitas Testimoni',
+      message: nextVisible
+        ? 'Apakah Anda yakin ingin menampilkan bagian testimoni pada landing page?'
+        : 'Apakah Anda yakin ingin menyembunyikan bagian testimoni dari landing page?',
+      confirmText: nextVisible ? 'Ya, Tampilkan' : 'Ya, Sembunyikan',
+      cancelText: 'Batal',
+      confirmColor: nextVisible ? 'success' : 'warning',
+    })
+    if (!confirmed) return
+
     setTogglingVisibility(true)
     try {
-      const nextVisible = !testimonialsVisible
       await toggleTestimonialsVisible(nextVisible)
       setFeedback({
         color: 'success',
@@ -134,21 +158,40 @@ const TestimoniList = () => {
   const openCreateModal = () => {
     setEditingId(null)
     setFormData(emptyForm)
+    setInitialFormData(emptyForm)
     setFormError('')
     setFormModalVisible(true)
   }
 
   const openEditModal = (item) => {
-    setEditingId(item.id)
-    setFormData({
+    const nextData = {
       title: item.title || '',
       author: item.author || '',
       content: item.content || '',
       coverImage: item.coverImage || '',
       socialUrl: item.socialUrl || '',
-    })
+    }
+    setEditingId(item.id)
+    setFormData(nextData)
+    setInitialFormData(nextData)
     setFormError('')
     setFormModalVisible(true)
+  }
+
+  const handleCloseFormModal = async () => {
+    if (submitting || uploadingCover) return
+    if (isModalDirty) {
+      const confirmed = await confirm({
+        title: 'Batalkan Perubahan Testimoni?',
+        message:
+          'Isi field form testimoni yang belum disimpan akan hilang. Apakah Anda yakin ingin menutup form ini?',
+        confirmText: 'Ya, Tutup Form',
+        cancelText: 'Kembali Mengisi',
+        confirmColor: 'warning',
+      })
+      if (!confirmed) return
+    }
+    setFormModalVisible(false)
   }
 
   const handleCoverUpload = async (e) => {
@@ -194,6 +237,17 @@ const TestimoniList = () => {
     if (!isValidHttpUrl(socialUrl)) {
       setFormError('Link sosial media harus diawali http:// atau https://.')
       return
+    }
+
+    if (editingId) {
+      const confirmed = await confirm({
+        title: 'Konfirmasi Simpan Perubahan Testimoni',
+        message: `Apakah Anda yakin ingin menyimpan perubahan pada testimoni "${title}"?`,
+        confirmText: 'Ya, Simpan Perubahan',
+        cancelText: 'Batal',
+        confirmColor: 'primary',
+      })
+      if (!confirmed) return
     }
 
     setSubmitting(true)
@@ -425,11 +479,7 @@ const TestimoniList = () => {
       </CCard>
 
       {/* Modal Tambah / Ubah Testimoni */}
-      <CModal
-        visible={formModalVisible}
-        onClose={() => !submitting && !uploadingCover && setFormModalVisible(false)}
-        backdrop="static"
-      >
+      <CModal visible={formModalVisible} onClose={handleCloseFormModal} backdrop="static">
         <CForm onSubmit={handleSave}>
           <CModalHeader>
             <CModalTitle>{editingId ? 'Ubah Testimoni' : 'Tambah Testimoni Baru'}</CModalTitle>
@@ -549,7 +599,7 @@ const TestimoniList = () => {
               color="secondary"
               variant="ghost"
               disabled={submitting || uploadingCover}
-              onClick={() => setFormModalVisible(false)}
+              onClick={handleCloseFormModal}
             >
               Batal
             </CButton>

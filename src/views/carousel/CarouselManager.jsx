@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import {
   CAlert,
   CBadge,
@@ -38,6 +38,8 @@ import {
   cilTrash,
 } from '@coreui/icons'
 import { useCms } from '../../context/CmsContext'
+import { useConfirm } from '../../context/ConfirmDialogContext'
+import { useUnsavedChanges } from '../../context/UnsavedChangesContext'
 import { formatApiErrorMessage } from '../../services/apiClient'
 import { createSvgPlaceholder } from '../../utils/cmsHelpers'
 
@@ -63,6 +65,7 @@ const isValidImageInput = (value) => {
 }
 
 const CarouselManager = () => {
+  const confirm = useConfirm()
   const {
     carouselSlides,
     loading,
@@ -80,9 +83,19 @@ const CarouselManager = () => {
   const [modalVisible, setModalVisible] = useState(false)
   const [editingIndex, setEditingIndex] = useState(null)
   const [formData, setFormData] = useState(emptySlideForm)
+  const [initialFormData, setInitialFormData] = useState(emptySlideForm)
   const [formError, setFormError] = useState('')
   const [uploading, setUploading] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+
+  const isModalDirty = useMemo(
+    () => modalVisible && JSON.stringify(formData) !== JSON.stringify(initialFormData),
+    [modalVisible, formData, initialFormData],
+  )
+  useUnsavedChanges(
+    isModalDirty,
+    'Anda memiliki perubahan pada form slide carousel yang belum disimpan. Meninggalkan atau memuat ulang halaman akan menghapus isi form tersebut. Apakah Anda yakin?',
+  )
 
   // Modal Hapus & Reset
   const [deleteIndex, setDeleteIndex] = useState(null)
@@ -95,20 +108,39 @@ const CarouselManager = () => {
   const openCreateModal = () => {
     setEditingIndex(null)
     setFormData(emptySlideForm)
+    setInitialFormData(emptySlideForm)
     setFormError('')
     setModalVisible(true)
   }
 
   const openEditModal = (slide, index) => {
-    setEditingIndex(index)
-    setFormData({
+    const nextData = {
       imageUrl: slide.imageUrl || '',
       title: slide.title || '',
       description: slide.description || '',
       alt: slide.alt || '',
-    })
+    }
+    setEditingIndex(index)
+    setFormData(nextData)
+    setInitialFormData(nextData)
     setFormError('')
     setModalVisible(true)
+  }
+
+  const handleCloseModal = async () => {
+    if (submitting || uploading) return
+    if (isModalDirty) {
+      const confirmed = await confirm({
+        title: 'Batalkan Perubahan Slide Carousel?',
+        message:
+          'Isi field form slide carousel yang belum disimpan akan hilang. Apakah Anda yakin ingin menutup form ini?',
+        confirmText: 'Ya, Tutup Form',
+        cancelText: 'Kembali Mengisi',
+        confirmColor: 'warning',
+      })
+      if (!confirmed) return
+    }
+    setModalVisible(false)
   }
 
   const handleUploadSlideImage = async (e) => {
@@ -141,6 +173,17 @@ const CarouselManager = () => {
     if (!isValidImageInput(imageUrl)) {
       setFormError('URL gambar harus diawali http://, https://, atau hasil unggahan.')
       return
+    }
+
+    if (editingIndex !== null) {
+      const confirmed = await confirm({
+        title: 'Konfirmasi Simpan Perubahan Slide',
+        message: `Apakah Anda yakin ingin menyimpan perubahan pada slide "${title}"?`,
+        confirmText: 'Ya, Simpan Perubahan',
+        cancelText: 'Batal',
+        confirmColor: 'primary',
+      })
+      if (!confirmed) return
     }
 
     const nextSlides = [...slides]
@@ -407,11 +450,7 @@ const CarouselManager = () => {
       </CCard>
 
       {/* Modal Tambah / Ubah Slide Carousel */}
-      <CModal
-        visible={modalVisible}
-        onClose={() => !submitting && !uploading && setModalVisible(false)}
-        backdrop="static"
-      >
+      <CModal visible={modalVisible} onClose={handleCloseModal} backdrop="static">
         <CForm onSubmit={handleSaveSlide}>
           <CModalHeader>
             <CModalTitle>
@@ -512,7 +551,7 @@ const CarouselManager = () => {
               color="secondary"
               variant="ghost"
               disabled={submitting || uploading}
-              onClick={() => setModalVisible(false)}
+              onClick={handleCloseModal}
             >
               Batal
             </CButton>

@@ -31,6 +31,8 @@ import {
 } from '../../constants/footerSocialPlatforms'
 import FooterSocialFields from '../../components/FooterSocialFields'
 import { useCms } from '../../context/CmsContext'
+import { useConfirm } from '../../context/ConfirmDialogContext'
+import { useUnsavedChanges } from '../../context/UnsavedChangesContext'
 import { formatApiErrorMessage } from '../../services/apiClient'
 
 const TABS = [
@@ -217,6 +219,7 @@ const TABS = [
 const DEFAULT_SOCIAL_FALLBACK = DEFAULT_FOOTER_SOCIALS
 
 const TeksHalaman = () => {
+  const confirm = useConfirm()
   const {
     pageTexts,
     footerSocials,
@@ -237,6 +240,12 @@ const TeksHalaman = () => {
   const [resetting, setResetting] = useState(false)
   const [resetModalVisible, setResetModalVisible] = useState(false)
   const [feedback, setFeedback] = useState(null)
+
+  const isDirty = Object.keys(edits).length > 0 || socialDraft !== null
+  useUnsavedChanges(
+    isDirty,
+    'Anda memiliki perubahan teks halaman yang belum disimpan. Jika meninggalkan atau memuat ulang halaman, isi field form akan hilang. Apakah Anda yakin?',
+  )
 
   const draft = useMemo(() => {
     const base = pageTexts || DEFAULT_PAGE_TEXTS
@@ -262,6 +271,17 @@ const TeksHalaman = () => {
   }
 
   const handleReload = async () => {
+    if (isDirty) {
+      const confirmed = await confirm({
+        title: 'Konfirmasi Muat Ulang Teks Halaman',
+        message:
+          'Apakah Anda yakin ingin memuat ulang data? Reload akan menghapus isi field form yang belum disimpan.',
+        confirmText: 'Ya, Muat Ulang',
+        cancelText: 'Batal',
+        confirmColor: 'warning',
+      })
+      if (!confirmed) return
+    }
     setEdits({})
     setSocialDraft(null)
     await refreshAll()
@@ -287,6 +307,16 @@ const TeksHalaman = () => {
 
   const handleSaveSocials = async (e) => {
     e.preventDefault()
+    const confirmed = await confirm({
+      title: 'Konfirmasi Simpan Sosial Media Footer',
+      message:
+        'Apakah Anda yakin ingin menyimpan perubahan username dan status sosial media footer?',
+      confirmText: 'Ya, Simpan Perubahan',
+      cancelText: 'Batal',
+      confirmColor: 'primary',
+    })
+    if (!confirmed) return
+
     setSavingSocials(true)
     setFeedback(null)
     try {
@@ -317,6 +347,16 @@ const TeksHalaman = () => {
   }
 
   const handleResetSocials = async () => {
+    const confirmed = await confirm({
+      title: 'Reset Sosial Media Footer ke Default',
+      message:
+        'Apakah Anda yakin ingin mengembalikan daftar sosial media footer ke pengaturan default? Perubahan yang ada akan ditimpa.',
+      confirmText: 'Ya, Reset Default',
+      cancelText: 'Batal',
+      confirmColor: 'warning',
+    })
+    if (!confirmed) return
+
     setSavingSocials(true)
     setFeedback(null)
     try {
@@ -338,6 +378,16 @@ const TeksHalaman = () => {
 
   const handleSave = async (e) => {
     e.preventDefault()
+    const confirmed = await confirm({
+      title: 'Konfirmasi Simpan Perubahan Teks Halaman',
+      message:
+        'Apakah Anda yakin ingin menyimpan perubahan teks halaman? Perubahan akan langsung tampil pada website publik.',
+      confirmText: 'Ya, Simpan Perubahan',
+      cancelText: 'Batal',
+      confirmColor: 'primary',
+    })
+    if (!confirmed) return
+
     setSaving(true)
     setFeedback(null)
     try {

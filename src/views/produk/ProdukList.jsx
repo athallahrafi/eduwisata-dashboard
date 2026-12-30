@@ -37,6 +37,7 @@ import {
   cilFindInPage,
   cilGrid,
   cilHistory,
+  cilImage,
   cilList,
   cilPencil,
   cilPlus,
@@ -46,6 +47,7 @@ import {
   cilTrash,
 } from '@coreui/icons'
 import { useCms } from '../../context/CmsContext'
+import { useConfirm } from '../../context/ConfirmDialogContext'
 import {
   ATTRIBUTE_LABELS,
   CARE_DIFFICULTY_OPTIONS,
@@ -55,15 +57,11 @@ import {
 } from '../../constants/productAttributeOptions'
 import { productApi } from '../../services/cmsApi'
 import { formatApiErrorMessage } from '../../services/apiClient'
-import {
-  createSvgPlaceholder,
-  formatDate,
-  formatDateTime,
-  formatRupiah,
-} from '../../utils/cmsHelpers'
+import { formatDate, formatDateTime, formatRupiah } from '../../utils/cmsHelpers'
 
 const ProdukList = () => {
   const navigate = useNavigate()
+  const confirm = useConfirm()
   const {
     products,
     categories,
@@ -87,6 +85,7 @@ const ProdukList = () => {
   const [feedback, setFeedback] = useState(null)
 
   const [previewProduct, setPreviewProduct] = useState(null)
+  const [previewPhotoIndex, setPreviewPhotoIndex] = useState(0)
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [deleting, setDeleting] = useState(false)
   const [deletedModalVisible, setDeletedModalVisible] = useState(false)
@@ -179,9 +178,19 @@ const ProdukList = () => {
     filterHoneyVolume,
   ])
 
-  const handleToggleStatus = async (id) => {
+  const handleToggleStatus = async (prod) => {
+    const nextLabel = prod.status === 'ACTIVE' ? 'Draft (Disembunyikan)' : 'Aktif (Ditampilkan)'
+    const confirmed = await confirm({
+      title: 'Konfirmasi Ubah Status Produk',
+      message: `Apakah Anda yakin ingin mengubah status produk "${prod.name}" menjadi ${nextLabel}?`,
+      confirmText: 'Ya, Ubah Status',
+      cancelText: 'Batal',
+      confirmColor: 'primary',
+    })
+    if (!confirmed) return
+
     try {
-      await toggleProductStatus(id)
+      await toggleProductStatus(prod.id)
     } catch (err) {
       setFeedback({
         color: 'danger',
@@ -190,9 +199,21 @@ const ProdukList = () => {
     }
   }
 
-  const handleToggleFeatured = async (id) => {
+  const handleToggleFeatured = async (prod) => {
+    const nextAction = prod.featured
+      ? 'menghapus dari daftar Produk Unggulan'
+      : 'menjadikan sebagai Produk Unggulan'
+    const confirmed = await confirm({
+      title: 'Konfirmasi Ubah Produk Unggulan',
+      message: `Apakah Anda yakin ingin ${nextAction} untuk produk "${prod.name}"?`,
+      confirmText: 'Ya, Ubah',
+      cancelText: 'Batal',
+      confirmColor: 'warning',
+    })
+    if (!confirmed) return
+
     try {
-      await toggleProductFeatured(id)
+      await toggleProductFeatured(prod.id)
     } catch (err) {
       setFeedback({
         color: 'danger',
@@ -255,7 +276,28 @@ const ProdukList = () => {
     return prod.shortDescription || '-'
   }
 
-  const getProductImage = (prod) => prod.image || createSvgPlaceholder(prod.name)
+  const getProductPhotos = (prod) => {
+    const candidates = []
+    if (Array.isArray(prod?.images)) candidates.push(...prod.images)
+    if (typeof prod?.image === 'string' && prod.image.trim()) {
+      candidates.unshift(prod.image.trim())
+    }
+    const unique = []
+    for (const src of candidates) {
+      if (typeof src === 'string' && src.trim() && !unique.includes(src.trim())) {
+        unique.push(src.trim())
+      }
+      if (unique.length >= 4) break
+    }
+    return unique
+  }
+
+  const getProductImage = (prod) => getProductPhotos(prod)[0] || ''
+
+  const openPreviewProduct = (prod) => {
+    setPreviewPhotoIndex(0)
+    setPreviewProduct(prod)
+  }
 
   return (
     <>
@@ -519,12 +561,22 @@ const ProdukList = () => {
                   <CTableRow key={prod.id}>
                     <CTableDataCell className="ps-4">
                       <div className="d-flex align-items-center gap-3">
-                        <img
-                          src={getProductImage(prod)}
-                          alt={prod.name}
-                          className="rounded border object-fit-cover flex-shrink-0"
-                          style={{ width: '64px', height: '44px' }}
-                        />
+                        {getProductImage(prod) ? (
+                          <img
+                            src={getProductImage(prod)}
+                            alt={prod.name}
+                            className="rounded border object-fit-cover flex-shrink-0"
+                            style={{ width: '64px', height: '44px' }}
+                          />
+                        ) : (
+                          <div
+                            className="cms-product-empty-photo rounded flex-shrink-0"
+                            style={{ width: '64px', height: '44px' }}
+                            title="Belum ada foto produk"
+                          >
+                            <CIcon icon={cilImage} size="sm" />
+                          </div>
+                        )}
                         <div style={{ minWidth: '180px' }}>
                           <div className="fw-semibold">{prod.name}</div>
                           <div
@@ -554,7 +606,7 @@ const ProdukList = () => {
                         variant="outline"
                         size="sm"
                         shape="rounded-pill"
-                        onClick={() => handleToggleStatus(prod.id)}
+                        onClick={() => handleToggleStatus(prod)}
                         title="Klik untuk ubah status"
                       >
                         {prod.status === 'ACTIVE' ? 'Aktif' : 'Draft'}
@@ -565,7 +617,7 @@ const ProdukList = () => {
                         color={prod.featured ? 'warning' : 'secondary'}
                         variant={prod.featured ? undefined : 'ghost'}
                         size="sm"
-                        onClick={() => handleToggleFeatured(prod.id)}
+                        onClick={() => handleToggleFeatured(prod)}
                         title={
                           prod.featured
                             ? 'Tampil di unggulan landing page'
@@ -581,7 +633,7 @@ const ProdukList = () => {
                           color="secondary"
                           variant="ghost"
                           size="sm"
-                          onClick={() => setPreviewProduct(prod)}
+                          onClick={() => openPreviewProduct(prod)}
                           title="Pratinjau produk"
                         >
                           <CIcon icon={cilFindInPage} />
@@ -616,12 +668,22 @@ const ProdukList = () => {
                 <CCol key={prod.id}>
                   <CCard className="h-100 shadow-sm">
                     <div className="position-relative">
-                      <CCardImage
-                        orientation="top"
-                        src={getProductImage(prod)}
-                        alt={prod.name}
-                        style={{ height: '185px', objectFit: 'cover' }}
-                      />
+                      {getProductImage(prod) ? (
+                        <CCardImage
+                          orientation="top"
+                          src={getProductImage(prod)}
+                          alt={prod.name}
+                          style={{ height: '185px', objectFit: 'cover' }}
+                        />
+                      ) : (
+                        <div
+                          className="cms-product-empty-photo rounded-top"
+                          style={{ height: '185px' }}
+                        >
+                          <CIcon icon={cilImage} size="xl" />
+                          <span>Foto produk belum tersedia</span>
+                        </div>
+                      )}
                       <div className="position-absolute top-0 end-0 p-2 d-flex gap-1">
                         {prod.featured && <CBadge color="warning">Unggulan</CBadge>}
                         <CBadge color={prod.status === 'ACTIVE' ? 'success' : 'secondary'}>
@@ -647,7 +709,7 @@ const ProdukList = () => {
                         color="success"
                         size="sm"
                         className="text-white"
-                        onClick={() => setPreviewProduct(prod)}
+                        onClick={() => openPreviewProduct(prod)}
                       >
                         <CIcon icon={cilFindInPage} className="me-1" />
                         Lihat Detail
@@ -690,12 +752,52 @@ const ProdukList = () => {
           <CModalBody>
             <CRow className="g-4">
               <CCol md={5}>
-                <img
-                  src={getProductImage(previewProduct)}
-                  alt={previewProduct.name}
-                  className="img-fluid rounded border w-100 object-fit-cover"
-                  style={{ maxHeight: '260px' }}
-                />
+                {(() => {
+                  const previewPhotos = getProductPhotos(previewProduct)
+                  const activePreviewPhoto =
+                    previewPhotos[previewPhotoIndex] || previewPhotos[0] || ''
+                  return (
+                    <>
+                      {activePreviewPhoto ? (
+                        <img
+                          src={activePreviewPhoto}
+                          alt={previewProduct.name}
+                          className="img-fluid rounded border w-100 object-fit-cover"
+                          style={{ maxHeight: '260px' }}
+                        />
+                      ) : (
+                        <div
+                          className="cms-product-empty-photo rounded w-100"
+                          style={{ height: '220px' }}
+                        >
+                          <CIcon icon={cilImage} size="xl" />
+                          <span>Foto produk belum tersedia</span>
+                        </div>
+                      )}
+                      {previewPhotos.length > 1 && (
+                        <div className="d-flex flex-wrap gap-2 mt-2">
+                          {previewPhotos.map((src, idx) => (
+                            <button
+                              key={`${src}-${idx}`}
+                              type="button"
+                              className={`p-0 border rounded overflow-hidden ${
+                                idx === previewPhotoIndex ? 'border-primary border-2' : ''
+                              }`}
+                              style={{ width: '56px', height: '56px', background: 'transparent' }}
+                              onClick={() => setPreviewPhotoIndex(idx)}
+                            >
+                              <img
+                                src={src}
+                                alt={`${previewProduct.name} ${idx + 1}`}
+                                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                              />
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  )
+                })()}
               </CCol>
               <CCol md={7}>
                 <div className="d-flex flex-wrap gap-2 mb-2">

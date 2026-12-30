@@ -43,6 +43,8 @@ import {
 } from '@coreui/icons'
 import OutletBrandIcon from '../../components/OutletBrandIcon'
 import { useCms } from '../../context/CmsContext'
+import { useConfirm } from '../../context/ConfirmDialogContext'
+import { useUnsavedChanges } from '../../context/UnsavedChangesContext'
 import { formatApiErrorMessage } from '../../services/apiClient'
 import {
   OUTLET_BRAND_MAP,
@@ -61,6 +63,7 @@ const emptyForm = {
 }
 
 const OutletList = () => {
+  const confirm = useConfirm()
   const {
     outlets,
     loading,
@@ -81,9 +84,19 @@ const OutletList = () => {
   const [formModalVisible, setFormModalVisible] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [formData, setFormData] = useState(emptyForm)
+  const [initialFormData, setInitialFormData] = useState(emptyForm)
   const [formError, setFormError] = useState('')
   const [uploadingLogo, setUploadingLogo] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+
+  const isModalDirty = useMemo(
+    () => formModalVisible && JSON.stringify(formData) !== JSON.stringify(initialFormData),
+    [formModalVisible, formData, initialFormData],
+  )
+  useUnsavedChanges(
+    isModalDirty,
+    'Anda memiliki perubahan pada form outlet yang belum disimpan. Meninggalkan atau memuat ulang halaman akan menghapus isi form tersebut. Apakah Anda yakin?',
+  )
 
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [deleting, setDeleting] = useState(false)
@@ -120,29 +133,49 @@ const OutletList = () => {
 
   const openCreateModal = (presetBrand = 'shopee') => {
     const preset = OUTLET_BRAND_MAP[presetBrand] || OUTLET_BRAND_MAP.custom
-    setEditingId(null)
-    setFormData({
+    const nextData = {
       brand: preset.id,
       name: preset.id === 'custom' ? '' : preset.label,
       url: preset.id === 'offline_store' ? '/alamat' : '',
       logoUrl: '',
       isActive: true,
-    })
+    }
+    setEditingId(null)
+    setFormData(nextData)
+    setInitialFormData(nextData)
     setFormError('')
     setFormModalVisible(true)
   }
 
   const openEditModal = (item) => {
-    setEditingId(item.id)
-    setFormData({
+    const nextData = {
       brand: item.brand || 'custom',
       name: item.name || '',
       url: item.url || '',
       logoUrl: item.logoUrl || '',
       isActive: item.isActive !== false,
-    })
+    }
+    setEditingId(item.id)
+    setFormData(nextData)
+    setInitialFormData(nextData)
     setFormError('')
     setFormModalVisible(true)
+  }
+
+  const handleCloseFormModal = async () => {
+    if (submitting || uploadingLogo) return
+    if (isModalDirty) {
+      const confirmed = await confirm({
+        title: 'Batalkan Perubahan Outlet?',
+        message:
+          'Isi field form outlet yang belum disimpan akan hilang. Apakah Anda yakin ingin menutup form ini?',
+        confirmText: 'Ya, Tutup Form',
+        cancelText: 'Kembali Mengisi',
+        confirmColor: 'warning',
+      })
+      if (!confirmed) return
+    }
+    setFormModalVisible(false)
   }
 
   const handleBrandChange = (nextBrand) => {
@@ -199,6 +232,17 @@ const OutletList = () => {
     }
 
     const payload = buildOutletPayload(formData)
+    if (editingId) {
+      const confirmed = await confirm({
+        title: 'Konfirmasi Simpan Perubahan Outlet',
+        message: `Apakah Anda yakin ingin menyimpan perubahan pada outlet "${payload.name}"?`,
+        confirmText: 'Ya, Simpan Perubahan',
+        cancelText: 'Batal',
+        confirmColor: 'primary',
+      })
+      if (!confirmed) return
+    }
+
     setSubmitting(true)
     try {
       if (editingId) {
@@ -217,10 +261,19 @@ const OutletList = () => {
   }
 
   const handleToggleActive = async (item) => {
+    const nextActive = !(item.isActive !== false)
+    const confirmed = await confirm({
+      title: 'Konfirmasi Ubah Status Outlet',
+      message: `Apakah Anda yakin ingin ${nextActive ? 'mengaktifkan' : 'menonaktifkan'} outlet "${item.name}" pada halaman detail produk?`,
+      confirmText: nextActive ? 'Ya, Aktifkan' : 'Ya, Nonaktifkan',
+      cancelText: 'Batal',
+      confirmColor: nextActive ? 'success' : 'warning',
+    })
+    if (!confirmed) return
+
     setBusyId(item.id)
     setFeedback(null)
     try {
-      const nextActive = !(item.isActive !== false)
       await updateOutlet(item.id, { isActive: nextActive })
       setFeedback({
         type: 'success',
@@ -588,11 +641,7 @@ const OutletList = () => {
       </CRow>
 
       {/* Modal Tambah / Edit Outlet */}
-      <CModal
-        visible={formModalVisible}
-        onClose={() => !submitting && setFormModalVisible(false)}
-        backdrop="static"
-      >
+      <CModal visible={formModalVisible} onClose={handleCloseFormModal} backdrop="static">
         <CForm onSubmit={handleSubmit}>
           <CModalHeader>
             <CModalTitle>
@@ -720,8 +769,8 @@ const OutletList = () => {
             <CButton
               color="secondary"
               variant="outline"
-              disabled={submitting}
-              onClick={() => setFormModalVisible(false)}
+              disabled={submitting || uploadingLogo}
+              onClick={handleCloseFormModal}
             >
               Batal
             </CButton>

@@ -15,12 +15,14 @@
  */
 
 import React, { Suspense, useEffect, useState } from 'react'
-import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { createHashRouter, Navigate, Outlet, RouterProvider } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 
 import { CSpinner, useColorModes } from '@coreui/react'
 import { AuthProvider } from './context/AuthContext'
 import { CmsProvider } from './context/CmsContext'
+import { ConfirmDialogProvider } from './context/ConfirmDialogContext'
+import { UnsavedChangesProvider } from './context/UnsavedChangesContext'
 import { onMaintenance } from './services/apiClient'
 import { getEnvMaintenanceConfig } from './utils/maintenance'
 import MaintenancePage from './views/error-pages/maintenance/MaintenancePage'
@@ -48,6 +50,48 @@ const DefaultLayout = React.lazy(() => import('./layout/DefaultLayout'))
 const Login = React.lazy(() => import('./views/authentication/login/Login'))
 const Page404 = React.lazy(() => import('./views/error-pages/page404/Page404'))
 const Page500 = React.lazy(() => import('./views/error-pages/page500/Page500'))
+
+const ENV_MAINTENANCE_CONFIG = getEnvMaintenanceConfig()
+
+const RootShell = () => (
+  <UnsavedChangesProvider>
+    <Suspense
+      fallback={
+        <div className="pt-3 text-center">
+          <CSpinner color="primary" variant="grow" />
+        </div>
+      }
+    >
+      <Outlet />
+    </Suspense>
+  </UnsavedChangesProvider>
+)
+
+const router = createHashRouter([
+  {
+    element: <RootShell />,
+    children: [
+      { path: '/authentication/login', element: <Login /> },
+      {
+        path: '/authentication/*',
+        element: <Navigate to="/authentication/login" replace />,
+      },
+      { path: '/error-pages/404', element: <Page404 /> },
+      { path: '/error-pages/500', element: <Page500 /> },
+      {
+        path: '/maintenance',
+        element: (
+          <MaintenancePage
+            message={ENV_MAINTENANCE_CONFIG.message}
+            estimate={ENV_MAINTENANCE_CONFIG.estimate}
+            isActiveMaintenance={false}
+          />
+        ),
+      },
+      { path: '*', element: <DefaultLayout /> },
+    ],
+  },
+])
 
 /**
  * Main Application Component
@@ -114,38 +158,9 @@ const App = () => {
   return (
     <AuthProvider>
       <CmsProvider>
-        <HashRouter>
-          <Suspense
-            fallback={
-              <div className="pt-3 text-center">
-                <CSpinner color="primary" variant="grow" />
-              </div>
-            }
-          >
-            <Routes>
-              <Route exact path="/authentication/login" name="Login Page" element={<Login />} />
-              <Route
-                path="/authentication/*"
-                element={<Navigate to="/authentication/login" replace />}
-              />
-              <Route exact path="/error-pages/404" name="Page 404" element={<Page404 />} />
-              <Route exact path="/error-pages/500" name="Page 500" element={<Page500 />} />
-              <Route
-                exact
-                path="/maintenance"
-                name="Maintenance Page"
-                element={
-                  <MaintenancePage
-                    message={envMaintenance.message}
-                    estimate={envMaintenance.estimate}
-                    isActiveMaintenance={false}
-                  />
-                }
-              />
-              <Route path="*" name="Home" element={<DefaultLayout />} />
-            </Routes>
-          </Suspense>
-        </HashRouter>
+        <ConfirmDialogProvider>
+          <RouterProvider router={router} />
+        </ConfirmDialogProvider>
       </CmsProvider>
     </AuthProvider>
   )

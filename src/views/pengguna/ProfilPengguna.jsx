@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import PropTypes from 'prop-types'
 import {
   CAlert,
@@ -19,6 +19,8 @@ import { cilImagePlus, cilLockLocked, cilSave, cilTrash, cilUser } from '@coreui
 import defaultAvatar from '../../assets/images/eduwisata.png'
 import { useAuth } from '../../context/AuthContext'
 import { useCms } from '../../context/CmsContext'
+import { useConfirm } from '../../context/ConfirmDialogContext'
+import { useUnsavedChanges } from '../../context/UnsavedChangesContext'
 import { formatApiErrorMessage } from '../../services/apiClient'
 import { formatDateTime } from '../../utils/cmsHelpers'
 import { PASSWORD_HINT_TEXT, validateStrongPassword } from '../../utils/passwordValidation'
@@ -62,6 +64,8 @@ const ProfilPenggunaInner = ({
   uploadImage,
   refreshUsers,
 }) => {
+  const confirm = useConfirm()
+
   const [profileForm, setProfileForm] = useState(() => ({
     name: user?.name || '',
     email: user?.email || '',
@@ -81,6 +85,23 @@ const ProfilPenggunaInner = ({
   })
   const [passwordFeedback, setPasswordFeedback] = useState(null)
   const [savingPassword, setSavingPassword] = useState(false)
+
+  const isDirty = useMemo(() => {
+    const profileChanged =
+      profileForm.name !== (user?.name || '') ||
+      profileForm.email !== (user?.email || '') ||
+      profileForm.avatar !== (user?.avatar || '') ||
+      Boolean(profileForm.currentPassword)
+    const passwordChanged = Boolean(
+      passwordForm.currentPassword || passwordForm.newPassword || passwordForm.confirmPassword,
+    )
+    return profileChanged || passwordChanged
+  }, [profileForm, passwordForm, user])
+
+  useUnsavedChanges(
+    isDirty,
+    'Anda memiliki perubahan profil atau password yang belum disimpan. Jika meninggalkan atau memuat ulang halaman, isi field form akan hilang. Apakah Anda yakin?',
+  )
 
   const handleAvatarUpload = async (e) => {
     const file = e.target.files?.[0]
@@ -106,6 +127,16 @@ const ProfilPenggunaInner = ({
   }
 
   const handleRemoveAvatar = async () => {
+    const confirmed = await confirm({
+      title: 'Hapus Foto Avatar',
+      message:
+        'Apakah Anda yakin ingin menghapus foto avatar saat ini dan mengembalikannya ke gambar default?',
+      confirmText: 'Ya, Reset Avatar',
+      cancelText: 'Batal',
+      confirmColor: 'danger',
+    })
+    if (!confirmed) return
+
     setSavingProfile(true)
     setProfileFeedback(null)
     try {
@@ -143,6 +174,17 @@ const ProfilPenggunaInner = ({
       })
       return
     }
+
+    const confirmed = await confirm({
+      title: 'Konfirmasi Simpan Perubahan Profil',
+      message: isEmailChanged
+        ? `Apakah Anda yakin ingin memperbarui profil dan mengubah alamat email menjadi "${profileForm.email.trim()}"?`
+        : 'Apakah Anda yakin ingin menyimpan perubahan informasi profil Anda?',
+      confirmText: 'Ya, Simpan Profil',
+      cancelText: 'Batal',
+      confirmColor: 'primary',
+    })
+    if (!confirmed) return
 
     setSavingProfile(true)
     setProfileFeedback(null)
@@ -192,6 +234,16 @@ const ProfilPenggunaInner = ({
       })
       return
     }
+
+    const confirmed = await confirm({
+      title: 'Konfirmasi Ubah Password',
+      message:
+        'Apakah Anda yakin ingin memperbarui password akun Anda? Sesi lama akan diganti dengan kredensial baru.',
+      confirmText: 'Ya, Perbarui Password',
+      cancelText: 'Batal',
+      confirmColor: 'warning',
+    })
+    if (!confirmed) return
 
     setSavingPassword(true)
     setPasswordFeedback(null)

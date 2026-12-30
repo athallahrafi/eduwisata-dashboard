@@ -51,6 +51,8 @@ import { AppBreadcrumb } from './index'
 import { AppHeaderDropdown } from './header/index'
 import { useAuth } from '../context/AuthContext'
 import { useCms } from '../context/CmsContext'
+import { useConfirm } from '../context/ConfirmDialogContext'
+import { useUnsavedChanges } from '../context/UnsavedChangesContext'
 import { messageApi } from '../services/cmsApi'
 import { formatApiErrorMessage } from '../services/apiClient'
 import { formatDateTime } from '../utils/cmsHelpers'
@@ -79,6 +81,7 @@ const AppHeader = () => {
   const { colorMode, setColorMode } = useColorModes('coreui-free-react-admin-template-theme')
 
   const { user: currentUser } = useAuth()
+  const confirm = useConfirm()
   const {
     products,
     articles,
@@ -107,6 +110,30 @@ const AppHeader = () => {
   const [msgBody, setMsgBody] = useState('')
   const [sendingMsg, setSendingMsg] = useState(false)
   const [mailError, setMailError] = useState('')
+
+  const isMailDraftDirty = mailModalVisible && Boolean(msgSubject.trim() || msgBody.trim())
+  useUnsavedChanges(
+    isMailDraftDirty,
+    'Anda masih memiliki pesan yang belum dikirim. Meninggalkan atau memuat ulang halaman akan menghapus isi pesan tersebut. Apakah Anda yakin?',
+  )
+
+  const handleCloseMailModal = async () => {
+    if (sendingMsg) return
+    if (isMailDraftDirty) {
+      const confirmed = await confirm({
+        title: 'Tutup Kotak Pesan?',
+        message:
+          'Isi pesan yang sedang Anda tulis belum dikirim. Apakah Anda yakin ingin menutup kotak pesan?',
+        confirmText: 'Ya, Tutup & Buang',
+        cancelText: 'Kembali Menulis',
+        confirmColor: 'warning',
+      })
+      if (!confirmed) return
+      setMsgSubject('')
+      setMsgBody('')
+    }
+    setMailModalVisible(false)
+  }
 
   const dispatch = useDispatch()
   const sidebarShow = useSelector((state) => state.sidebarShow)
@@ -638,7 +665,7 @@ const AppHeader = () => {
       <CModal
         size="xl"
         visible={mailModalVisible}
-        onClose={() => setMailModalVisible(false)}
+        onClose={handleCloseMailModal}
         aria-labelledby="mail-modal-title"
       >
         <CModalHeader>

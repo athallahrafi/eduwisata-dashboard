@@ -31,6 +31,8 @@ import {
 import CIcon from '@coreui/icons-react'
 import { cilPencil, cilPlus, cilReload, cilSearch, cilTags, cilTrash } from '@coreui/icons'
 import { useCms } from '../../context/CmsContext'
+import { useConfirm } from '../../context/ConfirmDialogContext'
+import { useUnsavedChanges } from '../../context/UnsavedChangesContext'
 import { formatApiErrorMessage } from '../../services/apiClient'
 import { formatDate, slugify } from '../../utils/cmsHelpers'
 
@@ -51,6 +53,7 @@ const emptyForm = {
 }
 
 const KategoriList = () => {
+  const confirm = useConfirm()
   const {
     categories,
     products,
@@ -69,9 +72,19 @@ const KategoriList = () => {
   const [formModalVisible, setFormModalVisible] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [formData, setFormData] = useState(emptyForm)
+  const [initialFormData, setInitialFormData] = useState(emptyForm)
   const [slugTouched, setSlugTouched] = useState(false)
   const [formError, setFormError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+
+  const isModalDirty = useMemo(
+    () => formModalVisible && JSON.stringify(formData) !== JSON.stringify(initialFormData),
+    [formModalVisible, formData, initialFormData],
+  )
+  useUnsavedChanges(
+    isModalDirty,
+    'Anda memiliki perubahan pada form kategori yang belum disimpan. Meninggalkan atau memuat ulang halaman akan menghapus isi form tersebut. Apakah Anda yakin?',
+  )
 
   // Modal Hapus
   const [deleteTarget, setDeleteTarget] = useState(null)
@@ -101,22 +114,41 @@ const KategoriList = () => {
   const openCreateModal = () => {
     setEditingId(null)
     setFormData(emptyForm)
+    setInitialFormData(emptyForm)
     setSlugTouched(false)
     setFormError('')
     setFormModalVisible(true)
   }
 
   const openEditModal = (category) => {
-    setEditingId(category.id)
-    setFormData({
+    const nextData = {
       name: category.name,
       slug: category.slug,
       color: category.color || 'primary',
       description: category.description || '',
-    })
+    }
+    setEditingId(category.id)
+    setFormData(nextData)
+    setInitialFormData(nextData)
     setSlugTouched(true)
     setFormError('')
     setFormModalVisible(true)
+  }
+
+  const handleCloseFormModal = async () => {
+    if (submitting) return
+    if (isModalDirty) {
+      const confirmed = await confirm({
+        title: 'Batalkan Perubahan Kategori?',
+        message:
+          'Isi field form kategori yang belum disimpan akan hilang. Apakah Anda yakin ingin menutup form ini?',
+        confirmText: 'Ya, Tutup Form',
+        cancelText: 'Kembali Mengisi',
+        confirmColor: 'warning',
+      })
+      if (!confirmed) return
+    }
+    setFormModalVisible(false)
   }
 
   const handleNameChange = (value) => {
@@ -143,6 +175,17 @@ const KategoriList = () => {
     if (!trimmedName) {
       setFormError('Nama kategori wajib diisi.')
       return
+    }
+
+    if (editingId) {
+      const confirmed = await confirm({
+        title: 'Konfirmasi Simpan Perubahan Kategori',
+        message: `Apakah Anda yakin ingin menyimpan perubahan pada kategori "${trimmedName}"?`,
+        confirmText: 'Ya, Simpan Perubahan',
+        cancelText: 'Batal',
+        confirmColor: 'primary',
+      })
+      if (!confirmed) return
     }
 
     setSubmitting(true)
@@ -341,11 +384,7 @@ const KategoriList = () => {
       </CCard>
 
       {/* Modal Tambah / Ubah Kategori */}
-      <CModal
-        visible={formModalVisible}
-        onClose={() => !submitting && setFormModalVisible(false)}
-        backdrop="static"
-      >
+      <CModal visible={formModalVisible} onClose={handleCloseFormModal} backdrop="static">
         <CForm onSubmit={handleSave}>
           <CModalHeader>
             <CModalTitle>{editingId ? 'Ubah Kategori Produk' : 'Tambah Kategori Baru'}</CModalTitle>
@@ -417,7 +456,7 @@ const KategoriList = () => {
               color="secondary"
               variant="ghost"
               disabled={submitting}
-              onClick={() => setFormModalVisible(false)}
+              onClick={handleCloseFormModal}
             >
               Batal
             </CButton>

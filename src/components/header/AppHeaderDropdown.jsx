@@ -15,12 +15,31 @@ import CIcon from '@coreui/icons-react'
 
 import defaultAvatar from './../../assets/images/eduwisata.png'
 import { useAuth } from '../../context/AuthContext'
+import { useConfirm } from '../../context/ConfirmDialogContext'
+import { useUnsavedChangesContext } from '../../context/UnsavedChangesContext'
 
 const AppHeaderDropdown = () => {
   const navigate = useNavigate()
   const { user, logout } = useAuth()
+  const confirm = useConfirm()
+  const { hasUnsavedChanges, clearAllUnsavedChanges, allowNextNavigation } =
+    useUnsavedChangesContext()
 
   const handleLogout = async () => {
+    const confirmed = await confirm({
+      title: 'Konfirmasi Keluar (Logout)',
+      message: 'Apakah Anda yakin ingin keluar dari sesi admin CMS Eduwisata Belik Ayu?',
+      details: hasUnsavedChanges
+        ? 'Anda masih memiliki perubahan form yang belum disimpan. Keluar sekarang akan menghapus isi field yang belum disimpan.'
+        : null,
+      confirmText: 'Ya, Keluar',
+      cancelText: 'Batal',
+      confirmColor: 'danger',
+    })
+    if (!confirmed) return
+
+    clearAllUnsavedChanges()
+    allowNextNavigation()
     await logout()
     navigate('/authentication/login', { replace: true })
   }

@@ -22,6 +22,8 @@ import CIcon from '@coreui/icons-react'
 import { cilCloudUpload, cilHistory, cilImage, cilReload, cilSave } from '@coreui/icons'
 import { DEFAULT_PAGE_COVERS } from '../../constants/defaultAppearance'
 import { useCms } from '../../context/CmsContext'
+import { useConfirm } from '../../context/ConfirmDialogContext'
+import { useUnsavedChanges } from '../../context/UnsavedChangesContext'
 import { formatApiErrorMessage } from '../../services/apiClient'
 import { createSvgPlaceholder } from '../../utils/cmsHelpers'
 
@@ -55,6 +57,7 @@ const COVER_PAGES = [
 const DEFAULT_COVER_PREVIEW = createSvgPlaceholder('Sampul Bawaan Tema', '#2D4F3C', '#1e3629')
 
 const SampulManager = () => {
+  const confirm = useConfirm()
   const {
     pageCovers,
     loading,
@@ -71,6 +74,12 @@ const SampulManager = () => {
   const [resetting, setResetting] = useState(false)
   const [resetModalVisible, setResetModalVisible] = useState(false)
   const [feedback, setFeedback] = useState(null)
+
+  const isDirty = Object.keys(edits).length > 0
+  useUnsavedChanges(
+    isDirty,
+    'Anda memiliki perubahan foto sampul halaman yang belum disimpan. Jika meninggalkan atau memuat ulang halaman, perubahan tersebut akan hilang. Apakah Anda yakin?',
+  )
 
   const draft = useMemo(
     () => ({
@@ -101,12 +110,33 @@ const SampulManager = () => {
   }
 
   const handleReload = async () => {
+    if (isDirty) {
+      const confirmed = await confirm({
+        title: 'Konfirmasi Muat Ulang Sampul Halaman',
+        message:
+          'Apakah Anda yakin ingin memuat ulang data? Reload akan menghapus perubahan foto sampul yang belum disimpan.',
+        confirmText: 'Ya, Muat Ulang',
+        cancelText: 'Batal',
+        confirmColor: 'warning',
+      })
+      if (!confirmed) return
+    }
     setEdits({})
     await refreshAll()
   }
 
   const handleSave = async (e) => {
     e.preventDefault()
+    const confirmed = await confirm({
+      title: 'Konfirmasi Simpan Perubahan Sampul',
+      message:
+        'Apakah Anda yakin ingin menyimpan perubahan foto sampul halaman? Perubahan akan langsung diterapkan ke website publik.',
+      confirmText: 'Ya, Simpan Sampul',
+      cancelText: 'Batal',
+      confirmColor: 'primary',
+    })
+    if (!confirmed) return
+
     setSaving(true)
     setFeedback(null)
     try {

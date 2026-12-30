@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import DOMPurify from 'dompurify'
 import { useNavigate, useParams } from 'react-router-dom'
 import PropTypes from 'prop-types'
@@ -30,6 +30,8 @@ import CIcon from '@coreui/icons-react'
 import { cilArrowLeft, cilFindInPage, cilImagePlus, cilSave, cilTrash } from '@coreui/icons'
 import { useCms } from '../../context/CmsContext'
 import { useAuth } from '../../context/AuthContext'
+import { useConfirm } from '../../context/ConfirmDialogContext'
+import { useUnsavedChanges } from '../../context/UnsavedChangesContext'
 import RichTextEditor from '../../components/RichTextEditor'
 import { formatApiErrorMessage } from '../../services/apiClient'
 import { createSvgPlaceholder, formatDate, slugify, stripHtml } from '../../utils/cmsHelpers'
@@ -93,7 +95,9 @@ const ArtikelEditorInner = ({
   uploadImage,
   navigate,
 }) => {
-  const [formData, setFormData] = useState(() =>
+  const confirm = useConfirm()
+
+  const [initialFormData] = useState(() =>
     existingArticle
       ? {
           title: existingArticle.title || '',
@@ -122,11 +126,22 @@ const ArtikelEditorInner = ({
           publishedAt: new Date().toISOString().slice(0, 10),
         },
   )
+
+  const [formData, setFormData] = useState(() => initialFormData)
   const [slugTouched, setSlugTouched] = useState(Boolean(existingArticle))
   const [error, setError] = useState('')
   const [uploading, setUploading] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [previewVisible, setPreviewVisible] = useState(false)
+
+  const isDirty = useMemo(
+    () => JSON.stringify(formData) !== JSON.stringify(initialFormData),
+    [formData, initialFormData],
+  )
+  const { markSavedAndAllowNavigation } = useUnsavedChanges(
+    isDirty,
+    'Anda memiliki perubahan pada editor artikel yang belum disimpan. Jika meninggalkan atau memuat ulang halaman, isi field artikel akan hilang. Apakah Anda yakin?',
+  )
 
   const handleTitleChange = (value) => {
     setFormData((prev) => ({
@@ -180,6 +195,22 @@ const ArtikelEditorInner = ({
       publishedAt: formData.publishedAt || null,
     }
 
+    if (isEdit) {
+      const actionLabel =
+        targetStatus === 'PUBLISHED'
+          ? 'menyimpan dan mempublikasikan perubahan'
+          : 'menyimpan perubahan sebagai Draft'
+      const confirmed = await confirm({
+        title: 'Konfirmasi Simpan Perubahan Artikel',
+        message: `Apakah Anda yakin ingin ${actionLabel} pada artikel "${formData.title.trim()}"?`,
+        confirmText:
+          targetStatus === 'PUBLISHED' ? 'Ya, Simpan & Publikasikan' : 'Ya, Simpan Draft',
+        cancelText: 'Batal',
+        confirmColor: targetStatus === 'PUBLISHED' ? 'success' : 'primary',
+      })
+      if (!confirmed) return
+    }
+
     setSubmitting(true)
     setError('')
     try {
@@ -188,6 +219,7 @@ const ArtikelEditorInner = ({
       } else {
         await addArticle(payload)
       }
+      markSavedAndAllowNavigation()
       navigate('/artikel')
     } catch (err) {
       setError(formatApiErrorMessage(err, 'Gagal menyimpan artikel.'))

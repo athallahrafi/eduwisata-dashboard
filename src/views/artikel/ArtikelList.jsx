@@ -46,12 +46,14 @@ import {
   cilTrash,
 } from '@coreui/icons'
 import { useCms } from '../../context/CmsContext'
+import { useConfirm } from '../../context/ConfirmDialogContext'
 import { articleApi } from '../../services/cmsApi'
 import { formatApiErrorMessage } from '../../services/apiClient'
 import { createSvgPlaceholder, formatDate, formatDateTime } from '../../utils/cmsHelpers'
 
 const ArtikelList = () => {
   const navigate = useNavigate()
+  const confirm = useConfirm()
   const {
     articles,
     loading,
@@ -118,9 +120,20 @@ const ArtikelList = () => {
     })
   }, [articles, search, filterStatus, filterTopic])
 
-  const handleToggleStatus = async (id) => {
+  const handleToggleStatus = async (art) => {
+    const nextLabel =
+      art.status === 'PUBLISHED' ? 'Draft (Disembunyikan)' : 'Published (Ditayangkan)'
+    const confirmed = await confirm({
+      title: 'Konfirmasi Ubah Status Artikel',
+      message: `Apakah Anda yakin ingin mengubah status artikel "${art.title}" menjadi ${nextLabel}?`,
+      confirmText: 'Ya, Ubah Status',
+      cancelText: 'Batal',
+      confirmColor: 'primary',
+    })
+    if (!confirmed) return
+
     try {
-      await toggleArticleStatus(id)
+      await toggleArticleStatus(art.id)
     } catch (err) {
       setFeedback({
         color: 'danger',
@@ -363,7 +376,7 @@ const ArtikelList = () => {
                         variant="outline"
                         size="sm"
                         shape="rounded-pill"
-                        onClick={() => handleToggleStatus(art.id)}
+                        onClick={() => handleToggleStatus(art)}
                         title="Klik untuk ubah status publikasi"
                       >
                         {art.status === 'PUBLISHED' ? 'Published' : 'Draft'}

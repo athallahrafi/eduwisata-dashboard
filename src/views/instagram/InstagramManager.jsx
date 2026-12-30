@@ -32,11 +32,14 @@ import {
 } from '@coreui/icons'
 import { useLocation } from 'react-router-dom'
 import { useCms } from '../../context/CmsContext'
+import { useConfirm } from '../../context/ConfirmDialogContext'
+import { useUnsavedChanges } from '../../context/UnsavedChangesContext'
 import { formatApiErrorMessage } from '../../services/apiClient'
 import { formatDate, formatDateTime } from '../../utils/cmsHelpers'
 
 const InstagramManager = () => {
   const location = useLocation()
+  const confirm = useConfirm()
   const {
     instagramStatus,
     loading,
@@ -60,6 +63,12 @@ const InstagramManager = () => {
   const [connecting, setConnecting] = useState(false)
   const [disconnectModal, setDisconnectModal] = useState(false)
   const [disconnecting, setDisconnecting] = useState(false)
+
+  const isDirty = Boolean(settingsDraft) || Boolean(tokenInput.trim())
+  useUnsavedChanges(
+    isDirty,
+    'Anda memiliki perubahan pada pengaturan Instagram yang belum disimpan. Jika meninggalkan atau memuat ulang halaman, isi field form akan hilang. Apakah Anda yakin?',
+  )
   const [feedback, setFeedback] = useState(() => {
     const params = new URLSearchParams(location.search)
     if (params.get('connected') === '1') {
@@ -110,6 +119,17 @@ const InstagramManager = () => {
   }
 
   const handleToggleVisible = async (nextVisible) => {
+    const confirmed = await confirm({
+      title: 'Konfirmasi Ubah Tampilan Section Instagram',
+      message: nextVisible
+        ? 'Apakah Anda yakin ingin menampilkan galeri Instagram pada halaman Tentang?'
+        : 'Apakah Anda yakin ingin menyembunyikan galeri Instagram dari halaman Tentang?',
+      confirmText: nextVisible ? 'Ya, Tampilkan' : 'Ya, Sembunyikan',
+      cancelText: 'Batal',
+      confirmColor: nextVisible ? 'success' : 'warning',
+    })
+    if (!confirmed) return
+
     setTogglingVisible(true)
     setFeedback(null)
     try {
@@ -147,6 +167,15 @@ const InstagramManager = () => {
       setFeedback({ color: 'danger', text: 'Nama tampilan wajib diisi.' })
       return
     }
+
+    const confirmed = await confirm({
+      title: 'Konfirmasi Simpan Pengaturan Instagram',
+      message: `Apakah Anda yakin ingin menyimpan perubahan profil Instagram (@${cleanUsername})?`,
+      confirmText: 'Ya, Simpan Pengaturan',
+      cancelText: 'Batal',
+      confirmColor: 'primary',
+    })
+    if (!confirmed) return
 
     setSavingSettings(true)
     try {
@@ -234,6 +263,16 @@ const InstagramManager = () => {
       })
       return
     }
+
+    const confirmed = await confirm({
+      title: 'Konfirmasi Simpan IG_ACCESS_TOKEN',
+      message:
+        'Apakah Anda yakin ingin menyimpan atau memperbarui IG_ACCESS_TOKEN dan langsung menyinkronkan feed Instagram?',
+      confirmText: 'Ya, Simpan Token',
+      cancelText: 'Batal',
+      confirmColor: 'primary',
+    })
+    if (!confirmed) return
 
     setSavingToken(true)
     setFeedback(null)
